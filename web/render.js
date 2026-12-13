@@ -233,6 +233,10 @@ class SLGlass {
     const plaque=SLPlaqueMesh();this.brassBuf=SLBuffer(gl,plaque);this.brassCount=plaque.length/5;
     this.color=SLTexture(gl);this.frame=gl.createFramebuffer();this.depth=gl.createRenderbuffer();this.prev=[];
   }
+  changeRoom(name,image){
+    const key=name==='portrait'?'portraitTex':'stageTex',gl=this.gl;
+    const previous=this[key];this[key]=SLTexture(gl,image);gl.deleteTexture(previous);
+  }
   setPhoto(img){const gl=this.gl;if(this.photoTex)gl.deleteTexture(this.photoTex);if(this.filmBuf)gl.deleteBuffer(this.filmBuf);
     this.photoTex=SLTexture(gl,SLFilmTexture(img));const {w,h}=SLPhotoSize(img),v=SLPlate(w,h);this.filmBuf=SLBuffer(gl,v);this.filmCount=v.length/5;
     if(this.postBuffer)gl.deleteBuffer(this.postBuffer);const posts=SLHolders(w,h);this.postBuffer=SLBuffer(gl,posts);this.postCount=posts.length/10;
@@ -454,7 +458,7 @@ class SLPaperGlass {
       drawStrip(this.film,a,b,d,i,seg);
     }
     for(const o of objects)if(o.depth<filmDepth)prop(o);flurry(snow[1]);
-    studioLayer(this.a.glass);
+    if(this.a.glass)studioLayer(this.a.glass);
     if(s.view){
       c.save();c.translate(center[0],center[1]);c.scale(r,r);
       c.beginPath();c.arc(0,0,.99,0,Math.PI*2);c.clip();

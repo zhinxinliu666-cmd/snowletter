@@ -252,3 +252,9 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 #poster-dialog #copy-poster{background:var(--pine);border-color:var(--pine)}
 #poster-dialog #poster-info{color:var(--pine)}
 #make-light{margin:0 auto;display:block;font-size:.85rem;min-height:2.4rem}
+
+#first-globe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .28s ease}
+.stage[aria-busy=false] #first-globe{opacity:0}
+.stage[aria-busy=true] .gesture-area{touch-action:pan-y;cursor:progress}
+.stage[aria-busy=true]~.exhibit-foot{opacity:.68}
+.stage[aria-busy=true]~.wish-guide{min-height:1.55rem}

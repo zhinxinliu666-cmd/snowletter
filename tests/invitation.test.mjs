@@ -47,3 +47,12 @@ test('the picture without a link prints the whole short note and no QR instructi
   assert.ok(!labels.join().includes('扫码'));
   assert.equal(calls.filter(c=>c[0]==='image').length,2);
 });
+test('the largest inline gift has a larger QR with at least four pixels per module',()=>{
+  calls.length=0;
+  const url=root+'/#p.'+'Z'.repeat(1734);
+  const card=SLInvitation({to:'冬雪',from:'北风',letter:'冬夜'},url,{}, {naturalWidth:941,naturalHeight:1672});
+  const [,qr,x,y]=calls.filter(c=>c[0]==='image').at(-1);
+  const n=SLQR(url).getModuleCount()+8;
+  assert.ok(qr.width% n===0 && qr.width/n>=4);
+  assert.ok(x>0 && y>1108 && x+qr.width<card.width && y+qr.height<card.height);
+});

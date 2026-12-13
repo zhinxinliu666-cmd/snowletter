@@ -7,7 +7,7 @@ const out=new URL('dist/',root);
 await mkdir(new URL('server/',out),{recursive:true});await mkdir(new URL('pages/',out),{recursive:true});
 const types={jpg:'image/jpeg',webp:'image/webp',woff:'font/woff',png:'image/png'};
 let html=await read('web/index.html','utf8');
-const scripts=await Promise.all(['vendor/qr.js','render.js','weather.js','magic.js','experience.js','postcard.js','portable.js','delivery.js','scene.js','app.js'].map(x=>read('web/'+x,'utf8')));
+const scripts=await Promise.all(['vendor/qr.js','render.js','weather.js','magic.js','experience.js','postcard.js','portable.js','delivery.js','scene.js','inline.js','app.js'].map(x=>read('web/'+x,'utf8')));
 new Script(scripts.join('\n;\n'));
 const styles=await read('web/style.css','utf8');
 const shaderNames=['quad.vert','stage.frag','solid.vert','solid.frag','print.vert','print.frag','flakes.vert','flakes.frag','crystal.frag','trees.vert','trees.frag'];

@@ -44,7 +44,8 @@ function SLFitsNote(gift){
 // The QR invitation keeps the words sealed. Without a URL print the note in full.
 // Only the destination URL is encoded. Never shrink or decorate individual QR modules.
 function SLInvitation(gift,url,globe,room){
-  const card=document.createElement('canvas');card.width=1200;card.height=1600;
+  const tall=url.length>340;
+  const card=document.createElement('canvas');card.width=1200;card.height=tall?2134:1600;
   const c=card.getContext('2d',{alpha:false});
   const serif='"Postal Song","Songti SC","Noto Serif CJK SC",serif';
   const script='"Postal Italic",Georgia,serif';
@@ -100,13 +101,13 @@ function SLInvitation(gift,url,globe,room){
 
   const paper=c.createLinearGradient(75,1100,1065,1660);
   paper.addColorStop(0,'#fff9e9');paper.addColorStop(.7,'#f6ecda');paper.addColorStop(1,'#f1e2c9');
-  c.fillStyle=paper;c.fillRect(0,1108,1200,492);
+  c.fillStyle=paper;c.fillRect(0,1108,1200,card.height-1108);
   for(let i=0;i<14500;i++){
     c.fillStyle=i%2?'#6e571710':'#ffffff42';
-    c.fillRect(Math.floor(rng()*1200),1108+Math.floor(rng()*492),1+rng()*2,1+rng());
+    c.fillRect(Math.floor(rng()*1200),1108+Math.floor(rng()*(card.height-1108)),1+rng()*2,1+rng());
   }
-  border(24,24,1152,1552,'#dabc80b8',2);
-  border(31,31,1138,1538,'#dabc8060',1);
+  border(24,24,1152,card.height-48,'#dabc80b8',2);
+  border(31,31,1138,card.height-62,'#dabc8060',1);
   line(0,1108,1200,1108,'#d0a968',5);
   const gold='#aa8149',wine='#883d32',green='#183738';
   if(!url){
@@ -128,6 +129,19 @@ function SLInvitation(gift,url,globe,room){
       const font=/^[a-z .'-]+$/i.test(sign)?'italic 58px '+script:'44px '+serif;
       text('—  '+sign,1104,1522,653,font,green,'right');
     }else star(1096,1504,13,gold);
+    return card;
+  }
+  if(tall){
+    const qr=document.createElement('canvas');SLDrawQR(qr,url,1,800);
+    const [name,size]=fit(gift.to||'亲爱的你',550,56,serif);
+    const [from,fsize]=fit(gift.from||'冬日邮局',382,41,serif);
+    text(name,80,1201,550,size+'px '+serif,green);
+    text('—  '+from,1120,1201,440,fsize+'px '+serif,wine,'right');
+    c.fillStyle='white';c.fillRect(198,1234,804,804);
+    border(195,1231,810,810,'#ad8645',2);c.imageSmoothingEnabled=false;
+    c.drawImage(qr,Math.round(600-qr.width/2),Math.round(1636-qr.height/2));
+    text('长按识别，拆开这封信。',600,2088,830,'36px '+serif,green,'center');
+    star(355,2074,10,gold);star(845,2074,10,gold);
     return card;
   }
   const [to,toSize]=fit(gift.to||'亲爱的你',615,76,serif);

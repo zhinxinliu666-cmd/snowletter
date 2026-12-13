@@ -64,3 +64,29 @@ for (const [name,original] of [
     await assert.rejects(api.delivery.open(sealed,id,route.secret,sample));
   });
 }
+
+const inline=vm.runInNewContext(read('web/inline.js')+'\nSLInline',{
+  TextEncoder,TextDecoder,CompressionStream,DecompressionStream,Blob,Uint8Array,atob,btoa
+});
+test('long greetings can travel within the GitHub Pages QR itself',async()=>{
+  const original={...gift,letter:'安好，愿你平安。❄️'.repeat(100)};
+  const link=await inline.create(original,sample,base);
+  assert.ok(link.startsWith(base+'#p.')&&link.length<340);
+  const hash=new URL(link).hash;
+  assert.equal(api.delivery.route(hash).type,'inline');
+  assert.deepEqual({...await inline.read(hash,sample)},original);
+  await assert.rejects(inline.read(hash.slice(0,-2),sample));
+});
+test('no storage required to read a fallback photo, names and text',async()=>{
+  for(const format of [2,4]){
+    const bytes=format===2?new TextEncoder().encode('RIFF....WEBPtest'):Uint8Array.of(255,216,255,217);
+    const link=await inline.create({...gift,photo:'custom'},sample,base,()=>({format,bytes}));
+    const opened=await inline.read(new URL(link).hash,sample);
+    const expected='data:image/'+(format===2?'webp':'jpeg')+';base64,'+Buffer.from(bytes).toString('base64');
+    assert.deepEqual({...opened},{...gift,photo:expected});
+  }
+});
+test('oversize data never yields a truncated invitation',async()=>{
+  const result=await inline.create({...gift,photo:'custom'},sample,base,()=>({bytes:new Uint8Array(1800),format:2}));
+  assert.equal(result,'');
+});

@@ -1,6 +1,5 @@
 (async()=>{
   const get=id=>document.getElementById(id);
-  if(!get('sample-data').hasAttribute('src'))get('sample-data').src=await SLWinterPrint();
   const hosted='https://snowletter-crystal-post.zhinxin-liu666.chatgpt.site';
   const protocolOK=location.protocol==='http:'||location.protocol==='https:';
   const development=protocolOK && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -48,10 +47,15 @@
     }
     count();
   }
-  const baseRenderer=SnowExperience.start(get('stage')).catch(()=>{get('stage-label').className='scene-error';get('stage-label').textContent='水晶球暂时无法显示，请重新打开';return null;});
+  const baseRenderer=SnowExperience.start(get('stage')).catch(()=>{
+    get('wish-hint').textContent='互动素材没能加载。仍可读信或写信。';
+    get('stage').removeAttribute('aria-busy');
+    return null;
+  });
   const panels=(which)=>{
     for(const id of ['editor','recipient','notice'])get(id).hidden=id!==which;
     state.mode=which;get('layout').dataset.view=which;
+    if(which!=='notice')SLTiming(which==='editor'?'可写信':'可拆信');
   };
   function header(which){
     get('show-example').hidden=which!=='editor';get('back-editor').hidden=which!=='preview';
@@ -82,10 +86,16 @@
     state.showing=null;panels('editor');header('editor');get('generate').querySelector('span').textContent=state.url?'查看扫码贺卡':'生成扫码贺卡';get('stage').style.visibility='';
     get('stage-label').textContent=state.choice==='upload'?'你的照片':'示例照片';
     const scene=await baseRenderer;
-    if(scene && state.mode==='editor'){scene.setPhoto(state.image||await SLImage(state.photo||example.photo));scene.setName(get('to').value.trim());}
+    if(scene && state.mode==='editor'){
+      const url=state.photo||example.photo;
+      const image=state.image||(url===example.photo?get('sample-data'):await SLImage(url));
+      if(state.mode==='editor' && url===(state.photo||example.photo)){
+        scene.setPhoto(image);scene.setName(get('to').value.trim());
+      }
+    }
   }
   async function showGift(item,preview=false){
-    const img=await SLImage(item.photo);
+    const photo=item.photo===example.photo?SLMedia.load('sample'):SLImage(item.photo);
     state.showing=item;panels('recipient');header(preview?'preview':'gift');
     get('stage').style.visibility='';get('stage-label').textContent='专属水晶球';
     get('recv-intro').textContent=item.to?item.to+'，这场雪寄给你。':'有人把一个冬天寄给了你。';
@@ -93,15 +103,16 @@
     get('sender-line').textContent=item.from?'寄信人 · '+item.from:'';
     get('letter-title').textContent=item.to||'亲爱的你';
     get('letter-body').textContent=item.letter;get('letter-sign').textContent=item.from?'—— '+item.from:'';
-    const scene=await baseRenderer;if(scene && state.showing===item){scene.setPhoto(img);scene.setName(item.to);}
     if(preview)window.scrollTo({top:0,behavior:'instant'});
+    const [scene,img]=await Promise.all([baseRenderer,photo]);
+    if(scene && state.showing===item){scene.setPhoto(img);scene.setName(item.to);}
   }
   function showNotice(title,detail,retry=false){
-    panels('notice');header('gift');get('stage').style.visibility='hidden';get('notice-title').textContent=title;get('notice-text').textContent=detail;get('retry').hidden=!retry;
+    panels('notice');header('gift');get('stage').style.visibility=title==='正在拆封'?'':'hidden';get('notice-title').textContent=title;get('notice-text').textContent=detail;get('retry').hidden=!retry;
   }
   function pickSample(){
     dirty();state.photoJob++;state.photoBusy=false;state.choice='example';state.photo=example.photo;
-    const job=state.photoJob;SLImage(example.photo).then(async img=>{
+    const job=state.photoJob;SLMedia.load('sample').then(async img=>{
       if(job!==state.photoJob)return;state.image=img;const r=await baseRenderer;if(r && job===state.photoJob && state.mode==='editor')r.setPhoto(img);
     });showThumb(example.photo,'已放入示例照片','点击更换为自己的照片');get('use-sample').hidden=true;get('stage-label').textContent='示例照片';remember();
   }
@@ -151,10 +162,14 @@
   });
   get('close-letter').addEventListener('click',()=>closeDialog(get('letter-dialog')));
   for(const id of ['letter-dialog','ready','poster-dialog'])get(id).addEventListener('click',e=>{if(e.target===get(id))closeDialog(get(id));});
-  function saveGift(item){
+  async function saveGift(item){
+    feedback('正在打包互动文件…');
+    let portable;
+    try{portable=await SLMedia.embed('<head>'+cleanHead+'</head><body>'+cleanShell);}
+    catch{feedback('离线素材下载未完成。请检查网络后重试，或保存带正文的图片。');return;}
     const data=document.createElement('script');data.type='application/json';data.id='enclosed';
     data.textContent=JSON.stringify(item).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
-    const content='<!doctype html><html lang="zh-CN"><head>'+cleanHead+'</head><body>'+cleanShell+data.outerHTML+source+'</body></html>';
+    const content='<!doctype html><html lang="zh-CN">'+portable+data.outerHTML+source+'</body></html>';
     const url=URL.createObjectURL(new Blob([content],{type:'text/html;charset=UTF-8'})),a=document.createElement('a');a.href=url;a.download='一封雪中来信.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),90000);
     feedback('礼物文件已生成，用浏览器打开就能转动水晶球、读信。');
   }
@@ -231,6 +246,8 @@
         const [scene,img]=await Promise.all([baseRenderer,SLImage(gift.photo),document.fonts?.ready]);
         if(sharedCard!==card)return;
         if(!scene)throw Error('scene');
+        await SLMedia.artwork(scene,true);
+        if(sharedCard!==card)return;
         const globe=scene.still(img,gift.to,true);
         const art=SLInvitation(gift,url,globe,scene.assets.portrait);
         data=art.toDataURL('image/jpeg',.965);
@@ -391,8 +408,11 @@
   async function poster(gift,url){
     if(!gift)return;
     const scene=await baseRenderer;if(!scene){feedback('水晶球尚未准备好，请重新打开。');return;}
-    const img=await SLImage(gift.photo);await document.fonts?.ready;
-    if(!url && SLFitsNote(gift)){
+    const img=await SLImage(gift.photo);
+    const short=!url && SLFitsNote(gift);
+    try{await Promise.all([SLMedia.artwork(scene,short),document.fonts?.ready]);}
+    catch{feedback('未能加载贺卡素材，请稍后重试。');return;}
+    if(short){
       const art=SLInvitation(gift,'',scene.still(img,gift.to,true),scene.assets.portrait);
       const data=art.toDataURL('image/png');posterSet={count:1,page:()=>data};
     }else posterSet=SLPostcards(gift,url,scene.still(img,gift.to));
@@ -458,7 +478,7 @@
     if(target.type!=='stored'){showNotice('收信地址不完整','请重新识别二维码，或请寄信人复制完整链接。');return;}
     showNotice('正在拆封','正在取出球里的照片和信。');
     try{
-      const res=await request('/api/gifts/'+target.id);
+      const res=await request('/api/gifts/'+target.id,{},10000);
       if(hash!==location.hash)return;
       if(res.status===404){showNotice('没有找到这份礼物','请向寄信人核对礼物链接。');return;}
       if(!res.ok)throw Error('network');

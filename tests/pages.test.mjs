@@ -10,8 +10,8 @@ const api=vm.runInNewContext(read('web/delivery.js')+'\n'+read('web/portable.js'
 const sample='bundled-photo',base='https://account.github.io/snowletter/';
 const gift={v:1,photo:sample,letter:'冬日快乐！🎄',from:'北风',to:'冬雪'};
 
-test('only the self-contained website is published under the repository path',()=>{
-  assert.deepEqual(readdirSync(new URL('../dist/pages/',import.meta.url)),['index.html']);
+test('only the entry and published assets are present under the repository path',()=>{
+  assert.deepEqual(readdirSync(new URL('../dist/pages/',import.meta.url)).sort(),['assets','index.html']);
   const page=read('dist/pages/index.html');
   assert.ok(page.includes('<meta name="snowletter-host" content="pages">'));
   assert.ok(page.includes('id="enclosed">null</script>'));

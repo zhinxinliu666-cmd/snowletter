@@ -1,9 +1,13 @@
 class SnowExperience {
   static async start(container){
-    const keys=['stage','portrait','env','base','objects','glass','chalet','train','sample'];
-    const images=await Promise.all(keys.map(k=>SLImage(document.getElementById(k+'-data').src)));
-    const [stage,portrait,environment,base,objects,glass,chalet,train,sample]=images;
-    return new SnowExperience(container,{stage,portrait,environment,base,objects,glass,chalet,train},sample);
+    const keys=['stage','portrait','env','base','objects','chalet','train','sample'];
+    const [stage,portrait,environment,base,objects,chalet,train,sample]=await Promise.all(keys.map(SLMedia.load));
+    SLTiming('场景素材');
+    // Give the form and the small preview one paint before compiling the shaders.
+    await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+    const scene=new SnowExperience(container,{stage,portrait,environment,base,objects,chalet,train},sample);
+    SLMedia.watch(scene);
+    return scene;
   }
   constructor(container,assets,sample){
     this.container=container;this.canvas=container.querySelector('canvas');this.assets=assets;this.photo=sample;this.name='';
@@ -139,10 +143,11 @@ class SnowExperience {
       this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.chooseRenderer(true);},{once:true});
       this.container.dataset.renderer='webgl';return;
     }catch(e){console.info('Snowletter canvas renderer:',e.message);}
+    if(!this.assets.glass)SLMedia.full('glass').then(img=>{this.assets.glass=img;}).catch(()=>{});
     const fresh=this.canvas.cloneNode(false);this.canvas.replaceWith(fresh);this.canvas=fresh;
     this.renderer=new SLPaperGlass(fresh,this.assets);this.renderer.setPhoto(this.photo);this.renderer.setName(this.name);this.container.dataset.renderer='canvas';
   }
-  setPhoto(img){this.magic.reset();this.photo=img;this.renderer.setPhoto(img);this.yaw=-.13;this.velocity=0;this.targetPitch=0;}
+  setPhoto(img){if(img===this.photo)return;this.magic.reset();this.photo=img;this.renderer.setPhoto(img);this.yaw=-.13;this.velocity=0;this.targetPitch=0;}
   setName(value){if(value!==this.name){this.name=value;this.renderer.setName(value);}}
   shake(){
     this.magic.takeControl();this.magic.sound.play('shake');
@@ -188,5 +193,11 @@ class SnowExperience {
     if(this.canvas.width!==width||this.canvas.height!==height){this.canvas.width=width;this.canvas.height=height;}
     try{this.renderer.render(width,height,s);}catch(e){if(this.container.dataset.renderer==='webgl')this.chooseRenderer(true);else throw e;}
     this.magic.draw(s,width,height);
+    if(!this.painted){
+      this.painted=true;
+      this.container.setAttribute('aria-busy','false');
+      for(const button of document.querySelectorAll('[data-wish]'))button.disabled=false;
+      SLTiming('水晶球首帧');
+    }
   }
 }

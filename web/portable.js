@@ -1,7 +1,7 @@
 'use strict';
 // A short greeting with the bundled photograph fits entirely in the URL fragment.
 // The fragment is read locally, and is never part of a request to the letter API.
-// Version 1 always refers to the original winter street photograph.
+// Version 1 refers to this host's original sample image.
 const SLPortable=(()=>{
   const maxBytes=264;
   const encode=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');

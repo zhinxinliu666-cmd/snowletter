@@ -9,6 +9,7 @@ const SLDelivery=(()=>{
   function route(hash){
     if(!hash)return {type:'edit'};
     if(hash==='#example')return {type:'example'};
+    if(hash.startsWith('#p.'))return {type:'inline'};
     if(hash.startsWith('#s.'))return {type:'sample',payload:'#'+hash.slice(3)};
     const stored=/^#g\.([a-zA-Z0-9_-]{32})\.([a-zA-Z0-9_-]{43})$/.exec(hash);
     if(stored)return {type:'stored',id:stored[1],secret:stored[2]};

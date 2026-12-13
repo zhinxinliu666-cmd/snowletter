@@ -66,7 +66,7 @@
 <div class="rescue-row"><button type="button" class="text-button" id="rescue-html">保存互动文件</button>
 <button type="button" id="handoff" class="text-button">把原稿交给旧站寄出</button></div></div>
 <button class="primary" id="generate" type="submit"><svg aria-hidden="true"><use href="#send-symbol"/></svg><span>生成扫码贺卡</span></button>
-<p class="access-note">示例照片配短祝福可直接生成。自选照片或长信需在线保存。拿到二维码或链接的人都能查看。</p>
+<p class="access-note">自选照片或超长信件会尝试在线保存。连接失败时可用压缩预览。拿到二维码或链接的人都能查看。</p>
 <div class="editor-tools"><button class="text-button" type="button" id="preview">预览收礼效果</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-poster">保存信纸图片</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-file">保存互动文件</button></div>
 </form>
 </section>
@@ -93,6 +93,7 @@
 <div class="link-tools"><a id="open-result" href="/" target="_blank" rel="noopener noreferrer">打开收信页</a>
 <button class="text-button" type="button" id="copy">复制链接</button>
 <button type="button" class="text-button" id="share-poster">带正文的图</button></div>
+<button id="make-light" type="button" class="text-button" hidden>对方打不开？生成免寄存预览版</button>
 <label class="visually-hidden" for="gift-url">礼物链接</label><input id="gift-url" readonly hidden>
 <p class="status" id="copy-status" aria-live="polite"></p>
 </div></dialog>

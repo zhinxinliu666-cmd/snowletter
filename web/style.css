@@ -251,3 +251,4 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 #poster-dialog #poster-info:empty{margin:0;height:.5rem}
 #poster-dialog #copy-poster{background:var(--pine);border-color:var(--pine)}
 #poster-dialog #poster-info{color:var(--pine)}
+#make-light{margin:0 auto;display:block;font-size:.85rem;min-height:2.4rem}

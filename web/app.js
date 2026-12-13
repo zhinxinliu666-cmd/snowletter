@@ -159,8 +159,8 @@
     feedback('礼物文件已生成，用浏览器打开就能转动水晶球、读信。');
   }
   get('save-file').addEventListener('click',()=>{const item=readDraft();if(item)saveGift(item);});
-  async function request(path,options={}){
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),24000);
+  async function request(path,options={},deadline=24000){
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),deadline);
     try{return await fetch(origin+path,{...options,credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});}
     finally{clearTimeout(timer);}
   }
@@ -202,7 +202,9 @@
     const display=get('invitation'),link=get('save-invitation'),system=get('system-share');
     const progress=get('preparing-card'),preview=display.parentElement;
     const ready=get('ready'),isExample=gift===example;
-    get('share-title').textContent=isExample?'示例扫码贺卡':'扫码贺卡';
+    const embedded=pages && url.startsWith(home+'#p.'),previewPhoto=embedded && gift.photo!==example.photo;
+    get('make-light').hidden=!(pages && url.startsWith(home+'#g.'));
+    get('share-title').textContent=isExample?'示例扫码贺卡':previewPhoto?'扫码贺卡 · 照片预览版':'扫码贺卡';
     const cached=sharedCard?.url===url && sharedCard.data;
     if(!cached)forgetCard();
     const card=cached?sharedCard:{gift,url,file:null,data:null};sharedCard=card;
@@ -213,7 +215,7 @@
       display.hidden=link.hidden=false;
       system.hidden=!card.canShare;
       get('copy-image').hidden=!!card.canShare||!canCopyImage();
-      get('card-guide').textContent=card.help;
+      get('card-guide').textContent=previewPhoto?'扫码后显示压缩照片，正文完整。请发送原图，或直接复制链接。':embedded?'祝福已装进二维码。请发原图，长按识别即可拆信。':card.help;
     }
     if(cached)paint();
     else{
@@ -276,7 +278,7 @@
     for(let i=0;i<2;i++){
       if(version!==state.revision)throw Error('updated');
       try{
-        const result=await request('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:packet.bytes});
+        const result=await request('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:packet.bytes},6500);
         if(!result.ok)throw Object.assign(Error('http'),{code:result.status});
         const receipt=await result.json().catch(()=>{throw Error('reply');});
         if(receipt?.id!==packet.id)throw Error('reply');
@@ -287,6 +289,17 @@
       }
     }
   }
+  async function compact(gift){
+    return SLInline.create(gift,example.photo,home).catch(()=>'');
+  }
+  get('make-light').addEventListener('click',async()=>{
+    const card=sharedCard;
+    if(!card)return;
+    const link=await compact(card.gift);
+    if(card!==sharedCard)return;
+    if(link)shareOptions(card.gift,link);
+    else get('copy-status').textContent='这封信装不进预览版二维码。请点「带正文的图」发送。';
+  });
   async function postGift(gift,version){
     const payload=JSON.stringify(parcel(gift));
     for(let i=0;i<2;i++){
@@ -312,9 +325,21 @@
       const localURL=portableLink(gift);
       let url=localURL;
       if(!url){
-        if(navigator.onLine===false)throw Error('offline');
-        if(pages)url=await postSealed(gift,version);
-        else {
+        if(pages){
+          if(gift.photo===example.photo)url=await compact(gift);
+          if(version!==state.revision)return;
+          if(!url){
+            try{
+              if(navigator.onLine===false)throw Error('offline');
+              url=await postSealed(gift,version);
+            }catch(err){
+              if(version!==state.revision)return;
+              if(gift.photo!==example.photo)url=await compact(gift);
+              if(!url)throw err;
+            }
+          }
+        }else {
+          if(navigator.onLine===false)throw Error('offline');
           const path=await postGift(gift,version);
           if(version!==state.revision)return;
           state.ticket=path.slice(3);url=origin+path;
@@ -382,7 +407,7 @@
     if(!gift)return;
     const ticket=!local && /^\/(?:s|sent)\/([A-Za-z0-9_-]{32})\/?$/.exec(location.pathname);
     if(gift===example)shareOptions(gift,pages?home+'#example':origin+'/example');
-    else if(pages && SLDelivery.route(location.hash).type==='stored')shareOptions(gift,home+location.hash);
+    else if(pages && ['stored','inline'].includes(SLDelivery.route(location.hash).type))shareOptions(gift,home+location.hash);
     else if(portableLink(gift)&&!ticket)shareOptions(gift,portableLink(gift));
     else if(ticket)shareOptions(gift,origin+'/s/'+ticket[1]);
     else if(state.url && state.lastGift && state.lastGift.photo===gift.photo && state.lastGift.to===gift.to
@@ -423,6 +448,13 @@
     if(target.type==='edit'){restore();return showEditor();}
     if(target.type==='example')return openPublishedGift(example);
     if(target.type==='sample')return readPortable(target.payload);
+    if(target.type==='inline'){
+      try{
+        const gift=await SLInline.read(hash,example.photo);
+        if(hash===location.hash)await openPublishedGift(gift);
+      }catch{showNotice('贺卡没有读完整','请识别原图，或请寄信人发送完整链接。');}
+      return;
+    }
     if(target.type!=='stored'){showNotice('收信地址不完整','请重新识别二维码，或请寄信人复制完整链接。');return;}
     showNotice('正在拆封','正在取出球里的照片和信。');
     try{

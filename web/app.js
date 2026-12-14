@@ -84,6 +84,7 @@
     const img=new Image();img.alt='';img.src=url;get('thumb').replaceChildren(img);get('photo-label').textContent=label;get('photo-detail').textContent=detail;
   }
   async function showEditor(){
+    sound.music.gift=false;sound.music.paint();
     state.showing=null;panels('editor');header('editor');get('generate').querySelector('span').textContent=state.url?'查看扫码贺卡':'生成扫码贺卡';get('stage').style.visibility='';
     get('stage-label').textContent=state.choice==='upload'?'你的照片':'示例照片';
     const scene=await baseRenderer;
@@ -98,6 +99,7 @@
   async function showGift(item,preview=false){
     const photo=item.photo===example.photo?SLMedia.load('sample'):SLImage(item.photo);
     state.showing=item;panels('recipient');header(preview?'preview':'gift');
+    if(!preview)sound.music.receive();
     get('stage').style.visibility='';get('stage-label').textContent='专属水晶球';
     get('recv-intro').textContent=item.to?item.to+'，这场雪寄给你。':'有人把一个冬天寄给了你。';
     get('env-to').textContent=item.to?item.to+' 亲启':'请你亲启';

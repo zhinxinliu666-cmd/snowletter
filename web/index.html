@@ -47,7 +47,7 @@
   <button id="zoom" class="zoom" aria-pressed="false" type="button"><svg aria-hidden="true"><use href="#zoom-symbol"/></svg><span>近看</span></button>
   <button id="shake" class="shake" type="button"><svg aria-hidden="true"><use href="#snow-symbol"/></svg><span>摇一摇</span></button>
 </div>
-<div class="wish-guide"><span role="status" id="wish-hint">轻触水晶球，摇落一场雪</span><button type="button" id="again" hidden>再看一次 · 雪花写字</button></div>
+<div class="wish-guide"><button id="listen" type="button" hidden>轻触播放圣诞音乐</button><span role="status" id="wish-hint">轻触水晶球，摇落一场雪</span><button type="button" id="again" hidden>再看一次 · 雪花写字</button></div>
 </div></section>
 <section class="desk" id="editor" hidden aria-labelledby="editor-title">
 <h1 id="editor-title">寄一场<span>雪</span>。</h1>
@@ -99,7 +99,7 @@
 <label class="visually-hidden" for="gift-url">礼物链接</label><input id="gift-url" readonly hidden>
 <p class="status" id="copy-status" aria-live="polite"></p>
 </div></dialog>
-<dialog id="letter-dialog" aria-labelledby="letter-title"><div class="letter"><div class="dialog-top"><span class="letter-logo" lang="en">Snowletter</span><button type="button" class="close" id="close-letter" aria-label="收起贺卡">×</button></div><h2 id="letter-title">给你</h2><div class="letter-body" id="letter-body"></div><p id="letter-sign" class="letter-sign"></p><div class="letter-foot" aria-hidden="true"><svg><use href="#snow-symbol"/></svg></div></div></dialog>
+<dialog id="letter-dialog" aria-labelledby="letter-title"><div class="letter"><div class="dialog-top"><span class="letter-logo" lang="en">Snowletter</span><button id="letter-music" type="button">播放音乐</button><button type="button" class="close" id="close-letter" aria-label="收起贺卡">×</button></div><h2 id="letter-title">给你</h2><div class="letter-body" id="letter-body"></div><p id="letter-sign" class="letter-sign"></p><div class="letter-foot" aria-hidden="true"><svg><use href="#snow-symbol"/></svg></div></div></dialog>
 <dialog id="poster-dialog" aria-labelledby="poster-title"><div class="poster-sheet"><div class="dialog-top"><h2 id="poster-title">信纸图片</h2><button class="close" type="button" id="close-poster" aria-label="关闭图片">×</button></div><p>这张图包含正文，不用扫码。手机可长按保存。</p><img id="poster-image" alt="含水晶球、照片和完整祝福的贺卡"><div id="poster-pages" class="poster-pages" hidden><button type="button" id="poster-prev">上一张</button><span id="poster-number"></span><button type="button" id="poster-next">下一张</button></div><button type="button" id="copy-poster" class="primary" hidden>复制这张图片</button><p id="poster-info" role="status"></p><a id="download-poster" class="primary" download="雪中来信.png">下载高清图片</a></div></dialog>
 <form id="continue-form" method="post" enctype="application/x-www-form-urlencoded" target="_blank" rel="noopener" hidden><input type="hidden" name="parcel" id="parcel-payload"></form>
 <div id="assets" hidden aria-hidden="true"><img id="env-data" alt="" src="@@preview:environment.webp@@" data-full="@@asset:environment.webp@@"><img id="base-data" alt="" src="@@preview:base.webp@@" data-full="@@asset:base.webp@@"><img id="objects-data" alt="" src="@@preview:objects.webp@@" data-full="@@asset:objects.webp@@"><img id="glass-data" alt="" src="@@preview:glass.webp@@" data-full="@@asset:glass.webp@@"><img id="chalet-data" alt="" src="@@preview:chalet.webp@@" data-full="@@asset:chalet.webp@@"><img id="train-data" alt="" src="@@preview:train.webp@@" data-full="@@asset:train.webp@@"><img id="sample-data" alt="" src="@@preview:winter-cabin.jpg@@" data-full="@@asset:winter-cabin.jpg@@" ></div>

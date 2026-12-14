@@ -3,13 +3,20 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=['music','magic'].map(k=>readFileSync(new URL('../web/'+k+'.js',import.meta.url),'utf8')).join('\n;\n');
-function setup({muted=false,quiet=false,blocked=false}={}){
+function setup({muted=false,quiet=false,blocked=false,suspended=false,Audio}={}){
   const els={},notes=[],timers=new Map(),storage=new Map();
   const el=name=>els[name]??={addEventListener(type,fn){this[type]=fn;},setAttribute(k,v){this[k]=v;}};
   const document=Object.assign(el('doc'),{getElementById:el,querySelector:el});
   let contexts=0,serial=0;
   class Context{
-    constructor(){if(blocked)throw Error();contexts++;this.state='running';this.currentTime=0;}
+    constructor(){if(blocked)throw Error();contexts++;this.state=suspended?'suspended':'running';this.currentTime=0;this.allowed=false;this.retries=0;}
+    addEventListener(name,fn){this[name]=fn;}
+    change(state){this.state=state;this.statechange?.();}
+    resume(){
+      this.retries++;
+      if(this.allowed){this.change('running');return Promise.resolve();}
+      return Promise.reject(Error('NotAllowedError'));
+    }
     createGain(){
       return {connect(){},disconnect(){},gain:{changes:[],setTargetAtTime(...args){this.changes.push(args);},
         setValueAtTime(){},cancelScheduledValues(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}}};
@@ -23,7 +30,7 @@ function setup({muted=false,quiet=false,blocked=false}={}){
   if(quiet)storage.set('snowletter-music','off');
   const window=Object.assign(el('win'),{AudioContext:Context});
   const fx=vm.runInNewContext(source+'\nnew SLChimes()',{
-    document,window,localStorage:{getItem:key=>storage.get(key),setItem:(k,v)=>storage.set(k,v)},
+    document,window,Audio,Blob,URL,performance,localStorage:{getItem:key=>storage.get(key),setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(id){timers.delete(id);}
   });
   return {fx,el,notes,document,window,storage,contexts:()=>contexts,clocks:()=>[...timers.values()].filter(x=>x.ms===130).length};
@@ -64,4 +71,83 @@ test('music remains optional with an opted-out listener or blocked audio',()=>{
     fx.play('open');el('zoom').click();assert.equal(clocks(),0);
     assert.equal(el('music')['aria-pressed'],'false');
   }
+});
+test('a scanned gift starts the carol when the browser permits autoplay',()=>{
+  const {fx,el,clocks}=setup();
+  fx.music.receive();
+  assert.equal(el('music')['aria-pressed'],'true');
+  assert.equal(el('listen').hidden,true);
+  assert.equal(clocks(),1);
+});
+test('a blocked QR stays visibly paused, then a direct tap resumes without muting',async()=>{
+  const {fx,el,clocks,notes,storage}=setup({suspended:true});
+  fx.music.receive();await Promise.resolve();
+  assert.equal(clocks(),0);assert.equal(notes.length,0);
+  assert.equal(el('music')['aria-pressed'],'false');
+  assert.equal(el('listen').hidden,false);
+  fx.audio.allowed=true;
+  el('music').click();await Promise.resolve();
+  assert.equal(el('music')['aria-pressed'],'true');
+  assert.equal(storage.get('snowletter-music'),'on');
+  assert.equal(el('listen').hidden,true);assert.equal(clocks(),1);
+});
+test('touch unlock, interruption, background and repeated state changes keep one track',()=>{
+  const {fx,el,document,window,clocks}=setup({suspended:true});
+  fx.music.receive();fx.audio.allowed=true;
+  const tap={target:{closest:()=>null}};
+  document.touchend(tap);
+  assert.equal(clocks(),1);
+  fx.audio.change('interrupted');
+  assert.equal(el('music')['aria-pressed'],'false');assert.equal(clocks(),0);
+  document.click(tap);
+  assert.equal(clocks(),1);
+  window.pagehide();fx.audio.change('running');assert.equal(clocks(),0);
+  window.pageshow();assert.equal(clocks(),1);
+  el('letter-music').click();assert.equal(clocks(),0);
+  document.touchend(tap);fx.audio.change('running');document.WeixinJSBridgeReady();
+  assert.equal(clocks(),0);
+});
+test('a saved music opt-out survives scanning and opening, and the letter offers an explicit opt-in',()=>{
+  const {fx,el,clocks,contexts}=setup({quiet:true});
+  fx.music.receive();assert.equal(contexts(),0);
+  fx.play('open');assert.equal(clocks(),0);
+  el('letter-music').click();assert.equal(clocks(),1);
+});
+test('a second explicit attempt can play the same tune with a local audio element',async()=>{
+  class Audio{
+    constructor(){this.paused=true;}
+    setAttribute(){}
+    addEventListener(name,fn){this[name+'Handler']=fn;}
+    play(){this.paused=false;this.playingHandler();return Promise.resolve();}
+    pause(){this.paused=true;this.pauseHandler();}
+  }
+  const {fx,el,window,clocks}=setup({suspended:true,Audio});
+  fx.music.receive();
+  el('listen').click();
+  assert.equal(el('music')['aria-pressed'],'false');
+  el('listen').click();
+  const file=fx.music.player;
+  assert.equal(file.loop,true);assert.match(file.src,/^blob:/);
+  try{
+    const data=Buffer.from(await (await fetch(file.src)).arrayBuffer());
+    assert.equal(data.toString('ascii',0,4),'RIFF');
+    assert.equal(data.readUInt32LE(40),data.length-44);
+    assert.ok(data.length>1100000&&data.some((x,i)=>i>44&&x!==0));
+    assert.equal(el('music')['aria-pressed'],'true');
+    fx.audio.change('running');assert.equal(clocks(),0);
+    window.pagehide();assert.ok(file.paused);
+    window.pageshow();assert.equal(file.paused,false);
+    el('letter-music').click();assert.ok(file.paused);
+  }finally{URL.revokeObjectURL(file.src);}
+});
+test('a pending autoplay promise does not swallow a second gesture or unmute after pause',async()=>{
+  const {fx,el,clocks}=setup({suspended:true});
+  const ctx=fx.context();
+  let finish;
+  ctx.resume=()=>new Promise(resolve=>{finish=resolve;});
+  fx.music.receive();assert.equal(clocks(),0);
+  ctx.resume=()=>{ctx.change('running');return Promise.resolve();};
+  el('listen').click();assert.equal(clocks(),1);
+  el('music').click();finish();await Promise.resolve();
+  assert.equal(clocks(),0);assert.equal(el('music')['aria-pressed'],'false');
 });

@@ -61,3 +61,12 @@ test('a charged release remains finite and inside the glass, including at its ed
     }
   }
 });
+test('the progressive mesh yields to input and still produces all 72,504 vertices',async()=>{
+  let frames=0,t=0;
+  const mesh=await vm.runInNewContext(files[0]+'\nSLCreateScene()',{
+    requestAnimationFrame:cb=>{frames++;setImmediate(cb);},performance:{now:()=>++t}
+  });
+  assert.ok(frames>1);
+  assert.equal(mesh.length,725040);
+  assert.ok(mesh.every(Number.isFinite));
+});

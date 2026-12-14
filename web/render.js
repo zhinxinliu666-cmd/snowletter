@@ -25,9 +25,16 @@ const SLMath=(()=>{
 })();
 const SLColors=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 function SLRandom(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};}
-function SLCreateScene(){
-  const {norm,cross,sub}=SLMath,arr=[],TAU=Math.PI*2,rng=SLRandom(251221);
-  function vertex(p,n,col,kind){arr.push(...p,...n,...col,kind);}
+// Build the dense brass and snow mesh in small slices while the globe is live.
+function* SLSceneParts(){
+  const {norm,cross,sub}=SLMath,TAU=Math.PI*2,rng=SLRandom(251221);
+  let arr=new Float32Array(1<<20),i=0;
+  function vertex(p,n,col,kind){
+    if(i+10>arr.length){const next=new Float32Array(arr.length*2);next.set(arr);arr=next;}
+    arr[i++]=p[0];arr[i++]=p[1];arr[i++]=p[2];
+    arr[i++]=n[0];arr[i++]=n[1];arr[i++]=n[2];
+    arr[i++]=col[0];arr[i++]=col[1];arr[i++]=col[2];arr[i++]=kind;
+  }
   function tri(a,b,c,col,kind,custom){let n=custom||norm(cross(sub(b,a),sub(c,a)));if(!custom && kind>=2 && kind<4 && n[1]<-.15)n=n.map(v=>-v);vertex(a,n,col,kind);vertex(b,n,col,kind);vertex(c,n,col,kind);}
   function lathe(profile,color,kind,center=[0,0,0],sides=104){
     const col=SLColors(color);
@@ -60,20 +67,22 @@ function SLCreateScene(){
     }
   }
   // Turned walnut foot and its spun brass and lacquer mouldings.
-  lathe([[.01,.018],[1.05,.018],[1.154,.035],[1.199,.069],[1.218,.112],[1.213,.153],[1.186,.18],[1.13,.198],[1.104,.226],[1.136,.251],[1.143,.274],[1.119,.308],[1.03,.34],[.978,.407],[.951,.46],[.947,.511],[.958,.57],[.99,.635],[1.052,.700],[1.075,.73],[1.068,.76],[1.032,.779],[1.038,.81],[1.07,.841],[1.09,.88],[1.092,.92],[.061,.929]],'#57301e',0);
-  lathe([[1.18,.152],[1.213,.156],[1.21,.175],[1.178,.185]],'#a67942',1);
-  lathe([[1.114,.238],[1.151,.248],[1.157,.264],[1.142,.273]],'#bb8f50',1);
-  lathe([[1.043,.709],[1.084,.718],[1.086,.734],[1.062,.745]],'#ab8244',1);
-  lathe([[1.036,.778],[1.086,.794],[1.104,.814],[1.105,.839],[1.09,.85]],'#d2a45f',1);
-  lathe([[1.075,.837],[1.112,.857],[1.12,.882],[1.113,.903],[1.103,.933],[1.116,.954],[1.117,.98],[1.097,1.008],[1.07,1.012],[1.048,.987]],'#bb9155',1);
-  lathe([[1.105,.904],[1.121,.913],[1.121,.932],[1.108,.937]],'#705331',1);
-  lathe([[1.099,.951],[1.127,.958],[1.13,.974],[1.118,.984]],'#e0b977',1);
+  yield;lathe([[.01,.018],[1.05,.018],[1.154,.035],[1.199,.069],[1.218,.112],[1.213,.153],[1.186,.18],[1.13,.198],[1.104,.226],[1.136,.251],[1.143,.274],[1.119,.308],[1.03,.34],[.978,.407],[.951,.46],[.947,.511],[.958,.57],[.99,.635],[1.052,.700],[1.075,.73],[1.068,.76],[1.032,.779],[1.038,.81],[1.07,.841],[1.09,.88],[1.092,.92],[.061,.929]],'#57301e',0);
+  yield;lathe([[1.18,.152],[1.213,.156],[1.21,.175],[1.178,.185]],'#a67942',1);
+  yield;lathe([[1.114,.238],[1.151,.248],[1.157,.264],[1.142,.273]],'#bb8f50',1);
+  yield;lathe([[1.043,.709],[1.084,.718],[1.086,.734],[1.062,.745]],'#ab8244',1);
+  yield;lathe([[1.036,.778],[1.086,.794],[1.104,.814],[1.105,.839],[1.09,.85]],'#d2a45f',1);
+  yield;lathe([[1.075,.837],[1.112,.857],[1.12,.882],[1.113,.903],[1.103,.933],[1.116,.954],[1.117,.98],[1.097,1.008],[1.07,1.012],[1.048,.987]],'#bb9155',1);
+  yield;lathe([[1.105,.904],[1.121,.913],[1.121,.932],[1.108,.937]],'#705331',1);
+  yield;lathe([[1.099,.951],[1.127,.958],[1.13,.974],[1.118,.984]],'#e0b977',1);
   for(let i=0;i<138;i++){
+    if(i%10===0)yield;
     const a=i*TAU/138;ellipsoid([Math.sin(a)*1.108,.888,Math.cos(a)*1.108],[.010,.015,.010],'#b79152',1,5,3);
   }
   // Snow is a rounded cap seated inside the collar.
-  lathe([[.01,.967],[1.055,.967],[1.086,.994],[1.085,1.026],[1.04,1.06],[.90,1.088],[.62,1.115],[.25,1.125],[.003,1.128]],'#dce4e4',2);
+  yield;lathe([[.01,.967],[1.055,.967],[1.086,.994],[1.085,1.026],[1.04,1.06],[.90,1.088],[.62,1.115],[.25,1.125],[.003,1.128]],'#dce4e4',2);
   for(let i=0;i<48;i++){
+    if(i%3===0)yield;
     const a=rng()*TAU,rr=Math.sqrt(rng())*.98,rad=.06+.14*rng();
     const x=Math.cos(a)*rr,z=Math.sin(a)*rr;
     ellipsoid([x,1.10-.064*rr,z],[rad,.027+.019*rng(),rad*.78],i%3?'#e2e8e7':'#d7e1e5',2,12,5);
@@ -100,14 +109,24 @@ function SLCreateScene(){
   }
   // A miniature brass street light stands clear of the photograph.
   const lamp=[-.66,1.10,.50];
-  lathe([[.065,0],[.062,.034],[.030,.055],[.020,.095],[.015,.45],[.048,.463]],'#8d723b',1,lamp,12);
+  yield;lathe([[.065,0],[.062,.034],[.030,.055],[.020,.095],[.015,.45],[.048,.463]],'#8d723b',1,lamp,12);
   cube([lamp[0],lamp[1]+.528,lamp[2]],[.09,.131,.077],'#ffe6ab',5);
   for(const xx of [-.044,.044]) for(const zz of [-.038,.038])cube([lamp[0]+xx,lamp[1]+.528,lamp[2]+zz],[.009,.14,.009],'#5c512f',1);
-  lathe([[.049,.454],[.067,.47],[.062,.476]],'#8b7041',1,lamp,8);
-  lathe([[.080,.593],[.076,.604],[.024,.652],[.012,.668],[.001,.685]],'#766139',1,lamp,8);
-  return new Float32Array(arr);
+  yield;lathe([[.049,.454],[.067,.47],[.062,.476]],'#8b7041',1,lamp,8);
+  yield;lathe([[.080,.593],[.076,.604],[.024,.652],[.012,.668],[.001,.685]],'#766139',1,lamp,8);
+  return arr.subarray(0,i);
 }
-function SLImage(src){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('图像未能解码'));im.src=src;});}
+const SLNextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+async function SLCreateScene(){
+  const parts=SLSceneParts();
+  let start=performance.now();
+  for(;;){
+    const step=parts.next();
+    if(step.done)return step.value;
+    if(performance.now()-start>5){await SLNextFrame();start=performance.now();}
+  }
+}
+function SLImage(src,priority="auto"){return new Promise((resolve,reject)=>{const im=new Image();im.fetchPriority=priority;im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('图像未能解码'));im.src=src;});}
 function SLPhotoSize(image){
   const aspect=image.naturalWidth/image.naturalHeight;
   const iw=Math.min(1.74,1.51*aspect),ih=iw/aspect;
@@ -145,17 +164,20 @@ function SLPlaque(name){
 }
 function SLShader(gl,name,type){
   const shader=gl.createShader(type);gl.shaderSource(shader,document.getElementById('gl-'+name).textContent);
-  gl.compileShader(shader);if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));return shader;
+  gl.compileShader(shader);return shader;
 }
 function SLProgram(gl,vs,fs){
   const id=gl.createProgram();gl.attachShader(id,SLShader(gl,vs,gl.VERTEX_SHADER));gl.attachShader(id,SLShader(gl,fs,gl.FRAGMENT_SHADER));gl.linkProgram(id);
+  return id;
+}
+function SLBindings(gl,id){
   if(!gl.getProgramParameter(id,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(id));
   const uniforms={},attrs={};
   for(let i=0;i<gl.getProgramParameter(id,gl.ACTIVE_UNIFORMS);i++){let k=gl.getActiveUniform(id,i).name;uniforms[k]=gl.getUniformLocation(id,k);}
   for(let i=0;i<gl.getProgramParameter(id,gl.ACTIVE_ATTRIBUTES);i++){let k=gl.getActiveAttrib(id,i).name;attrs[k]=gl.getAttribLocation(id,k);}
   return {id,u:uniforms,a:attrs};
 }
-function SLBuffer(gl,values){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.STATIC_DRAW);return b;}
+function SLBuffer(gl,values){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,values instanceof Float32Array?values:new Float32Array(values),gl.STATIC_DRAW);return b;}
 function SLTexture(gl,image=null){
   const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -217,13 +239,30 @@ function SLCard(sprite,yaw){
   return [point(0,0),point(1,0),point(1,1),point(0,0),point(1,1),point(0,1)].flat();
 }
 class SLGlass {
-  constructor(canvas,assets){
+  static async create(canvas,assets){
     const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:true,powerPreference:'low-power'});
     if(!gl)throw Error('Canvas fallback');
+    const parallel=gl.getExtension('KHR_parallel_shader_compile');
+    const programs={
+      bg:SLProgram(gl,'quad.vert','stage.frag'),solid:SLProgram(gl,'solid.vert','solid.frag'),
+      print:SLProgram(gl,'print.vert','print.frag'),flakes:SLProgram(gl,'flakes.vert','flakes.frag'),
+      glass:SLProgram(gl,'quad.vert','crystal.frag'),conifers:SLProgram(gl,'trees.vert','trees.frag')
+    };
+    gl.flush();
+    const built=await SLCreateScene();
+    if(parallel){
+      while(Object.values(programs).some(id=>!gl.getProgramParameter(id,parallel.COMPLETION_STATUS_KHR))){
+        if(gl.isContextLost())throw Error('Lost WebGL context');
+        await SLNextFrame();
+      }
+    }
+    return new SLGlass(canvas,gl,assets,built,programs);
+  }
+  constructor(canvas,gl,assets,built,programs){
     this.gl=gl;this.canvas=canvas;
-    this.bg=SLProgram(gl,'quad.vert','stage.frag');this.solid=SLProgram(gl,'solid.vert','solid.frag');this.print=SLProgram(gl,'print.vert','print.frag');this.flakes=SLProgram(gl,'flakes.vert','flakes.frag');this.glass=SLProgram(gl,'quad.vert','crystal.frag');this.conifers=SLProgram(gl,'trees.vert','trees.frag');
+    for(const [key,id] of Object.entries(programs))this[key]=SLBindings(gl,id);
     this.quad=SLBuffer(gl,[-1,-1,3,-1,-1,3]);
-    const built=SLCreateScene();this.solidCount=built.length/10;this.geometry=SLBuffer(gl,built);
+    this.solidCount=built.length/10;this.geometry=SLBuffer(gl,built);
     this.snowBuffer=gl.createBuffer();
     this.stageTex=SLTexture(gl,assets.stage);
     this.portraitTex=SLTexture(gl,assets.portrait);
@@ -233,9 +272,10 @@ class SLGlass {
     const plaque=SLPlaqueMesh();this.brassBuf=SLBuffer(gl,plaque);this.brassCount=plaque.length/5;
     this.color=SLTexture(gl);this.frame=gl.createFramebuffer();this.depth=gl.createRenderbuffer();this.prev=[];
   }
-  changeRoom(name,image){
-    const key=name==='portrait'?'portraitTex':'stageTex',gl=this.gl;
-    const previous=this[key];this[key]=SLTexture(gl,image);gl.deleteTexture(previous);
+  changeTexture(name,image){
+    const atlas=name==='chalet'||name==='train',textures=atlas?this.villageTex:this;
+    const key=atlas?name:name+'Tex',gl=this.gl;
+    const previous=textures[key];textures[key]=SLTexture(gl,image);gl.deleteTexture(previous);
   }
   setPhoto(img){const gl=this.gl;if(this.photoTex)gl.deleteTexture(this.photoTex);if(this.filmBuf)gl.deleteBuffer(this.filmBuf);
     this.photoTex=SLTexture(gl,SLFilmTexture(img));const {w,h}=SLPhotoSize(img),v=SLPlate(w,h);this.filmBuf=SLBuffer(gl,v);this.filmCount=v.length/5;
@@ -389,7 +429,7 @@ class SLPaperGlass {
     }
     const prop=(obj)=>{
       const {tip,base,art,ratio}=obj,height=Math.hypot(tip[0]-base[0],tip[1]-base[1]);
-      const sw=256,sh=320,ww=height*ratio;
+      const sw=this.a.objects.width/4,sh=this.a.objects.height,ww=height*ratio;
       c.save();c.translate(base[0],base[1]);c.rotate(Math.atan2(tip[0]-base[0],base[1]-tip[1]));
       if(typeof art==='string'){
         const atlas=this.a[art],cw=atlas.width/4,ch=atlas.height/3,idx=obj.frame;

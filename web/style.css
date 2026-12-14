@@ -1,6 +1,7 @@
 @font-face{font-family:Postal Song;src:url("@@asset:song.woff@@") format("woff");font-display:swap}
 @font-face{font-family:Postal Italic;src:url("@@asset:italic.woff@@") format("woff");font-style:italic;font-display:swap}
 :root{--pine:#163b38;--deep:#101f23;--ink:#2c302b;--muted:#6a6a60;--paper:#fbf8ef;--cream:#eee8dc;--wine:#8c382f;--gold:#d7bd86;--line:#d3caba;--serif:"Postal Song","Songti SC","STSong","Noto Serif CJK SC",serif;--sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--ital:"Postal Italic",Georgia,serif;color-scheme:light}
+:root:not([data-fonts]){--serif:"Songti SC","STSong","Noto Serif CJK SC",serif;--ital:Georgia,serif}
 *{box-sizing:border-box}body{margin:0;min-height:100svh;color:var(--ink);font:1rem/1.58 var(--sans);-webkit-text-size-adjust:100%;background:#241107}
 [hidden],.icon-library{display:none!important}button,input,textarea{font:inherit;color:inherit}button,a{ -webkit-tap-highlight-color:transparent}button{cursor:pointer}button:disabled{opacity:.7;cursor:progress}button,a,input,textarea{touch-action:manipulation}button:focus-visible,a:focus-visible,.gesture-area:focus-visible{outline:2px solid #c98d4e;outline-offset:4px}input:focus-visible,textarea:focus-visible{outline:0;box-shadow:0 2px 0 #a16c46}a{color:inherit}svg{width:1.25rem;height:1.25rem;display:block;flex:none}h1,h2,p{margin:0}
 .wrap{width:min(83rem,calc(100% - clamp(2.5rem,8vw,8rem)));margin-inline:auto}
@@ -134,8 +135,10 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 
 /* The three brass stars are also keyboard and touch targets. */
 .mast-actions{gap:.5rem}
-#chimes{padding:0;justify-content:center;width:2.21rem;height:2.21rem;flex:none}
-#chimes svg{width:1.13rem;height:1.13rem}
+#music,#chimes{padding:0;justify-content:center;width:2.21rem;height:2.21rem;flex:none}
+#music svg,#chimes svg{width:1.13rem;height:1.13rem}
+#music[aria-pressed=true]{color:#ffe3a3;border-color:#e4c17e;background:#654427b8;box-shadow:inset 0 0 10px #f2b25342}
+#music[aria-pressed=false]{color:#e3dfd6}
 #chimes[aria-pressed=true] .off,#chimes[aria-pressed=false] .on{display:none}
 .exhibit-foot{padding:.27rem .32rem;gap:.32rem}
 .wishes{display:flex;align-items:center;padding-right:.33rem;border-right:1px solid #fce2ae3d;margin-right:.1rem}
@@ -152,7 +155,7 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 }
 @keyframes collect{0%{transform:scale(.42) rotate(-58deg)}50%{transform:scale(1.63) rotate(10deg)}100%{transform:scale(1)}}
 @media(hover:hover){.wishes button:hover{background-color:#fbd79f24}.wish-guide button:hover{color:white}}
-.wishes button:active,.shake:active,.zoom:active,#chimes:active{transform:scale(.92)}
+.wishes button:active,.shake:active,.zoom:active,#music:active,#chimes:active{transform:scale(.92)}
 .wish-guide{position:relative;z-index:2;display:grid;place-items:center;margin-top:.22rem;min-height:1.97rem;font: .86rem/1.5 var(--serif);color:#fff0d2;letter-spacing:.045em;text-shadow:0 1px 4px #130600,0 1px 8px #140703,0 0 12px #0f0500}
 .wish-guide button{font:inherit;color:#ffdea5;text-shadow:inherit;letter-spacing:inherit;padding:.2rem .55rem;gap:.42em}
 .wish-guide button:before{content:"↻";font:1.3em/1 sans-serif}
@@ -171,6 +174,10 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
   .zoom svg{display:none}.wish-guide{margin-top:.06rem;font-size:.81rem}
   .layout{gap:.93rem}.mast-actions{gap:.34rem}
 }
+@media(max-width:420px){
+  #show-example svg,.brand-mark{display:none}
+  .top-link{white-space:nowrap}.wordmark{font-size:1.78rem}
+}
 @media(max-width:375px){
   .wishes button{padding-inline:.24rem;gap:.09rem}.wishes button:before{font-size:1.09rem}
   .wishes{padding-right:.1rem}.shake svg{display:none}.zoom,.shake{padding-inline:.5rem}
@@ -178,7 +185,7 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 }
 @media(max-width:340px){
   .wishes button,.zoom,.shake{font-size:.77rem}.zoom,.shake{padding-inline:.39rem}
-  #show-example svg,.brand-mark{display:none}
+  .wordmark{font-size:1.46rem}.mast-actions{gap:.19rem}#make-own{font-size:.73rem;padding-inline:.33rem}
 }
 @media(prefers-reduced-motion:no-preference){
   .envelope.opening .env-flap{transform:perspective(500px) rotateX(155deg);transition:transform .4s ease,opacity .38s}
@@ -189,7 +196,7 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 }
 
 /* Close view keeps the whole glass and its gesture plane together. */
-#exit-view,.close-up .mast-actions>:not(#exit-view):not(#chimes),.close-up .desk{display:none}
+#exit-view,.close-up .mast-actions>:not(#exit-view):not(#chimes):not(#music),.close-up .desk{display:none}
 .close-up #exit-view{display:grid;place-items:center;width:2.22rem;height:2.22rem;padding:0;line-height:1;font-size:1.4rem}
 .close-up .mast{position:absolute;inset:0 0 auto;pointer-events:none}
 .close-up .mast-actions{pointer-events:auto}
@@ -254,7 +261,7 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 #make-light{margin:0 auto;display:block;font-size:.85rem;min-height:2.4rem}
 
 #first-globe{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .28s ease}
-.stage[aria-busy=false] #first-globe{opacity:0}
+.stage[aria-busy=false] #first-globe{display:none}
 .stage[aria-busy=true] .gesture-area{touch-action:pan-y;cursor:progress}
 .stage[aria-busy=true]~.exhibit-foot{opacity:.68}
 .stage[aria-busy=true]~.wish-guide{min-height:1.55rem}

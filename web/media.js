@@ -1,5 +1,5 @@
 // A versioned texture URL is shared by the DOM, WebGL and the poster renderer.
-// The two small, inline backgrounds stay visible if a high-res fetch fails.
+// Every layer has a self-contained first frame. An upgrade can fail independently.
 const SLMedia=(()=>{
   const mobile=matchMedia('(max-width:760px), (max-aspect-ratio:9/10)');
   const node=key=>document.getElementById(key+'-data');
@@ -18,32 +18,47 @@ const SLMedia=(()=>{
   }
   function full(key){
     if(!pending.has(key)){
-      const task=SLImage(node(key).dataset.full).catch(error=>{pending.delete(key);throw error;});
+      const task=SLImage(node(key).dataset.full,'low').catch(error=>{pending.delete(key);throw error;});
       pending.set(key,task);
     }
     return pending.get(key);
   }
-  function watch(scene){
-    const update=async()=>{
-      const key=mobile.matches?'portrait':'stage';
-      try{
-        const image=await full(key);
-        scene.assets[key]=image;
+  // Upgrades never replace the sample DOM node. Its data URL is also the
+  // identity used by existing QR links, drafts and the offline export.
+  async function upgrade(scene,key){
+    const name=key==='env'?'environment':key;
+    try{
+      const image=await full(key);
+      if(scene.assets[name]===image)return;
+      scene.assets[name]=image;
+      if(key==='stage'||key==='portrait'){
         if(node(key).src!==image.src)node(key).src=image.src;
         if(key==='portrait')document.querySelector('.room').style.setProperty('--floor','url("'+image.src+'")');
-        if(scene.container.dataset.renderer==='webgl')scene.renderer.changeRoom(key,image);
-      }catch{} // The preview is also a complete, working room.
-    };
+      }
+      if(key==='sample'){
+        if(scene.photo===node('sample'))scene.setPhoto(image,true);
+      }else if(key!=='glass' && scene.container.dataset.renderer==='webgl'){
+        scene.renderer.changeTexture(key,image);
+      }
+    }catch{} // Keep the working inline version, including on a poor connection.
+  }
+  function watch(scene){
+    const update=()=>upgrade(scene,mobile.matches?'portrait':'stage');
     update();
     if(mobile.addEventListener)mobile.addEventListener('change',update);
     else mobile.addListener(update);
   }
-  async function artwork(scene,portrait){
-    const key=portrait?'portrait':'stage';
-    await Promise.all(['glass',key].map(async name=>{
-      try{scene.assets[name]=await full(name);}
-      catch{if(!scene.assets[name])throw Error(name);}
-    }));
+  const props=['base','objects','chalet','train'];
+  function detail(scene){
+    // Prioritize the active photo and the room over the two largest sprite sheets.
+    watch(scene);
+    if(scene.photo===node('sample'))upgrade(scene,'sample');
+    for(const key of ['env',...props])upgrade(scene,key);
+  }
+  async function artwork(scene,portrait,sample=false){
+    const keys=[portrait?'portrait':'stage','glass',...props];
+    if(sample)keys.push('sample');
+    await Promise.all(keys.map(key=>upgrade(scene,key)));
   }
   // For standalone interactive gifts, embed images and fonts only when saving.
   // Never substitute text in a user's letter, or load a URL supplied by a gift.
@@ -63,7 +78,7 @@ const SLMedia=(()=>{
     for(const [name,data] of assets)template=template.replaceAll(name,()=>data);
     return template;
   }
-  return {load,full,watch,artwork,embed};
+  return {load,full,watch,detail,upgrade,artwork,embed};
 })();
 
 // Local, opt-in timings. No analytics requests or storage.

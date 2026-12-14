@@ -3,6 +3,7 @@
 class SLChimes {
   constructor(){
     this.button=document.getElementById('chimes');
+    this.music=new SLMusic(()=>this.context());
     try{this.muted=localStorage.getItem('snowletter-quiet')==='yes';}catch{}
     this.paint();
     this.button.addEventListener('click',()=>{
@@ -16,16 +17,21 @@ class SLChimes {
     this.button.setAttribute('aria-pressed',String(!this.muted));
     this.button.title=this.muted?'开启音效':'关闭音效';
   }
+  context(){
+    if(!this.audio){
+      this.audio=new (window.AudioContext||window.webkitAudioContext)();
+      this.output=this.audio.createGain();this.output.gain.value=this.muted?0:.48;
+      this.output.connect(this.audio.destination);
+    }
+    if(this.audio.state!=='running')this.audio.resume().catch(()=>{});
+    return this.audio;
+  }
   play(key){
-    if(this.muted)return;
+    if(key!=='on')this.music.wake();
+    if(this.muted||document.hidden)return;
     try{
-      if(!this.audio){
-        this.audio=new (window.AudioContext||window.webkitAudioContext)();
-        this.output=this.audio.createGain();this.output.gain.value=.48;
-        this.output.connect(this.audio.destination);
-      }
-      const ctx=this.audio;
-      if(ctx.state!=='running')ctx.resume().catch(()=>{});
+      const ctx=this.context();
+      this.music.duck(key);
       const note=(t,hz,volume,duration,slide=1,attack=.012)=>{
         const osc=ctx.createOscillator(),level=ctx.createGain(),start=ctx.currentTime+t;
         osc.frequency.setValueAtTime(hz,start);
@@ -121,7 +127,7 @@ function SLGeometry(s,photo,software){
 class SLWishes {
   constructor(scene){
     this.scene=scene;this.canvas=document.getElementById('starlight');this.pen=this.canvas.getContext('2d');
-    this.sound=new SLChimes();this.amber=SLHalo('255,170,56');this.smoke=SLHalo('229,241,255');
+    this.sound=scene.sound;this.amber=SLHalo('255,170,56');this.smoke=SLHalo('229,241,255');
     this.buttons=[...document.querySelectorAll('[data-wish]')];
     this.hint=document.getElementById('wish-hint');this.again=document.getElementById('again');
     this.buttons.forEach(b=>b.addEventListener('click',()=>this.touch(b.dataset.wish)));

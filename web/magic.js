@@ -18,12 +18,11 @@ class SLChimes {
     this.button.title=this.muted?'开启音效':'关闭音效';
   }
   context(){
-    if(!this.audio){
+    if(!this.audio||this.audio.state==='closed'){
       this.audio=new (window.AudioContext||window.webkitAudioContext)();
       this.output=this.audio.createGain();this.output.gain.value=this.muted?0:.48;
       this.output.connect(this.audio.destination);
     }
-    if(this.audio.state!=='running')this.audio.resume().catch(()=>{});
     return this.audio;
   }
   play(key){
@@ -31,6 +30,20 @@ class SLChimes {
     if(this.muted||document.hidden)return;
     try{
       const ctx=this.context();
+      if(ctx.state!=='running'){
+        // Never queue a pile of stale sound effects while autoplay is blocked.
+        const deadline=performance.now()+750;
+        ctx.resume().then(()=>{
+          if(ctx===this.audio&&ctx.state==='running'&&performance.now()<deadline)this.effect(ctx,key);
+        }).catch(()=>{});
+        return;
+      }
+      this.effect(ctx,key);
+    }catch{}
+  }
+  effect(ctx,key){
+    if(this.muted||document.hidden)return;
+    try{
       this.music.duck(key);
       const note=(t,hz,volume,duration,slide=1,attack=.012)=>{
         const osc=ctx.createOscillator(),level=ctx.createGain(),start=ctx.currentTime+t;

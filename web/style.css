@@ -265,3 +265,14 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 .stage[aria-busy=true] .gesture-area{touch-action:pan-y;cursor:progress}
 .stage[aria-busy=true]~.exhibit-foot{opacity:.68}
 .stage[aria-busy=true]~.wish-guide{min-height:1.55rem}
+
+/* A real play button stays in the first screen until audio is running. */
+#listen:not([hidden])~#wish-hint{display:none}
+#listen{color:#ffeac0;background:#2a1c12d6;border:1px solid #e3c38796;border-radius:2em;padding:.24rem .91rem;min-height:2rem}
+#listen:before,#letter-music:before{content:"♫";font:1.05rem Georgia,serif;color:#e7bc72}
+#letter-music{display:flex;align-items:center;gap:.25em;margin-left:auto;padding:.37rem .58rem;border-radius:2rem;border:1px solid #bda982;color:#784035;background:transparent;font-size:.81rem;white-space:nowrap}
+#letter-music:before{color:inherit}
+@media(max-width:370px){
+  .letter .dialog-top{gap:.25rem}.letter-logo{font-size:1.48rem}
+  #letter-music{padding:.35rem .42rem;font-size:.76rem}
+}

@@ -8,7 +8,7 @@ const read=(file,enc)=>readFile(new URL(file,root),enc);
 const out=new URL('dist/',root);
 await rm(new URL('pages/',out),{recursive:true,force:true});
 await mkdir(new URL('server/',out),{recursive:true});await mkdir(new URL('pages/assets/',out),{recursive:true});
-const types={jpg:'image/jpeg',webp:'image/webp',woff:'font/woff',png:'image/png'};
+const types={mp3:'audio/mpeg',jpg:'image/jpeg',webp:'image/webp',woff:'font/woff',png:'image/png'};
 const previews=JSON.parse(await read('art/first-textures.json','utf8'));
 let html=(await read('web/index.html','utf8')).replace(/@@preview:([\w.-]+)@@/g,(_,file)=>{
   if(!previews[file])throw Error('Missing inline texture '+file);

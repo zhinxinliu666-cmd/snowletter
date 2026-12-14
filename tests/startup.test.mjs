@@ -18,7 +18,9 @@ test('entry fits the cold-start budget and contains the preview and form',()=>{
   assert.ok(markup.includes('id="first-globe"')&&markup.includes('id="gift-form"'));
   assert.ok(!html.includes('await SLWinterPrint('));
   assert.ok(!/<img [^>]*\ssrc="[^"]*assets\/(stage|winter-phone|glass)\./.test(markup));
-  assert.equal(urls.length,11);
+  assert.equal(urls.length,12);
+  assert.match(markup,/data-track="\.\/assets\/noel\.[a-f0-9]{12}\.mp3"/);
+  assert.doesNotMatch(markup,/data:audio|<audio[^>]+src=/);
   const textures=[...markup.matchAll(/<img [^>]*\ssrc="(\.\/assets\/[^"]+)"/g)].map(m=>m[1]);
   assert.equal(textures.length,0,'the interactive globe must never wait for a texture request');
   for(const key of ['stage','portrait','base','objects','env','chalet','train','glass','sample']){
@@ -49,18 +51,19 @@ test('small screens request just the portrait room until a resize or explicit ex
   await api.artwork(scene,true);
   assert.deepEqual(calls,['portrait','stage','glass','base','objects','chalet','train']);
 });
-test('offline gift export inlines every referenced image and font once',async()=>{
+test('offline gift export inlines every image, font and music asset once',async()=>{
   const calls=[];
   class FileReader{
     async readAsDataURL(blob){this.result='data:'+blob.type+';base64,'+Buffer.from(await blob.arrayBuffer()).toString('base64');this.onload();}
   }
   const api=vm.runInNewContext(media+'\nSLMedia',{...context,FileReader,fetch:async name=>{
     calls.push(name);
-    const type=name.endsWith('woff')?'font/woff':'image/webp';
+    const type=name.endsWith('.mp3')?'audio/mpeg':name.endsWith('woff')?'font/woff':'image/webp';
     return new Response(readFileSync(new URL(name,pageDir)),{headers:{'Content-Type':type}});
   }});
   const standalone=await api.embed(markup);
   assert.ok(!standalone.includes('./assets/'));
+  assert.match(standalone,/data-track="data:audio\/mpeg;base64,/);
   assert.equal(calls.length,urls.length);
   assert.equal(await api.embed(standalone),standalone);
 });

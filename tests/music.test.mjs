@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=['music','magic'].map(k=>readFileSync(new URL('../web/'+k+'.js',import.meta.url),'utf8')).join('\n;\n');
-function setup({muted=false,quiet=false,blocked=false,suspended=false,Audio}={}){
+function setup({muted=false,quiet=false,blocked=false,suspended=false,Audio,phone=false}={}){
   const els={},notes=[],timers=new Map(),storage=new Map();
   const el=name=>els[name]??={addEventListener(type,fn){this[type]=fn;},setAttribute(k,v){this[k]=v;}};
   const document=Object.assign(el('doc'),{getElementById:el,querySelector:el});
@@ -28,12 +28,16 @@ function setup({muted=false,quiet=false,blocked=false,suspended=false,Audio}={})
   }
   if(muted)storage.set('snowletter-quiet','yes');
   if(quiet)storage.set('snowletter-music','off');
-  const window=Object.assign(el('win'),{AudioContext:Context});
+  const navigator={maxTouchPoints:phone?5:0,audioSession:{type:'auto'}};
+  const window=Object.assign(el('win'),{AudioContext:Context,navigator});
+  el('music').dataset={track:'./assets/noel.000000000000.mp3'};
   const fx=vm.runInNewContext(source+'\nnew SLChimes()',{
-    document,window,Audio,Blob,URL,performance,localStorage:{getItem:key=>storage.get(key),setItem:(k,v)=>storage.set(k,v)},
+    document,window,navigator,Audio,Blob,URL,performance,localStorage:{getItem:key=>storage.get(key),setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn,ms){timers.set(++serial,{fn,ms});return serial;},clearTimeout(id){timers.delete(id);}
   });
-  return {fx,el,notes,document,window,storage,contexts:()=>contexts,clocks:()=>[...timers.values()].filter(x=>x.ms===130).length};
+  return {fx,el,notes,document,window,storage,
+    fire(ms){for(const [id,v] of [...timers])if(v.ms===ms){timers.delete(id);v.fn();}},
+    contexts:()=>contexts,clocks:()=>[...timers.values()].filter(x=>x.ms===130).length};
 }
 test('no audio before a gesture, then a single soundtrack under the original effects',()=>{
   const {fx,el,notes,contexts,clocks}=setup();
@@ -113,15 +117,17 @@ test('a saved music opt-out survives scanning and opening, and the letter offers
   fx.play('open');assert.equal(clocks(),0);
   el('letter-music').click();assert.equal(clocks(),1);
 });
-test('a second explicit attempt can play the same tune with a local audio element',async()=>{
-  class Audio{
-    constructor(){this.paused=true;}
+class Media{
+    constructor(){this.paused=true;this.currentTime=0;this.volume=1;this.muted=false;}
     setAttribute(){}
     addEventListener(name,fn){this[name+'Handler']=fn;}
     play(){this.paused=false;this.playingHandler();return Promise.resolve();}
+    advance(t=.25){this.currentTime+=t;this.timeupdateHandler();}
     pause(){this.paused=true;this.pauseHandler();}
-  }
-  const {fx,el,window,clocks}=setup({suspended:true,Audio});
+    remove(){}
+}
+test('a second explicit attempt can play the same tune with a local audio element',async()=>{
+  const {fx,el,window,clocks}=setup({suspended:true,Audio:Media});
   fx.music.receive();
   el('listen').click();
   assert.equal(el('music')['aria-pressed'],'false');
@@ -133,10 +139,10 @@ test('a second explicit attempt can play the same tune with a local audio elemen
     assert.equal(data.toString('ascii',0,4),'RIFF');
     assert.equal(data.readUInt32LE(40),data.length-44);
     assert.ok(data.length>1100000&&data.some((x,i)=>i>44&&x!==0));
-    assert.equal(el('music')['aria-pressed'],'true');
+    file.advance();assert.equal(el('music')['aria-pressed'],'true');
     fx.audio.change('running');assert.equal(clocks(),0);
     window.pagehide();assert.ok(file.paused);
-    window.pageshow();assert.equal(file.paused,false);
+    window.pageshow();assert.equal(file.paused,false);file.advance();
     el('letter-music').click();assert.ok(file.paused);
   }finally{URL.revokeObjectURL(file.src);}
 });
@@ -150,4 +156,56 @@ test('a pending autoplay promise does not swallow a second gesture or unmute aft
   el('listen').click();assert.equal(clocks(),1);
   el('music').click();finish();await Promise.resolve();
   assert.equal(clocks(),0);assert.equal(el('music')['aria-pressed'],'false');
+});
+test('phone gifts use direct MP3 playback and never treat a frozen clock as progress',()=>{
+  const {fx,el,contexts,window,fire}=setup({phone:true,Audio:Media});
+  fx.music.receive();
+  assert.equal(contexts(),0);
+  const player=fx.music.player;
+  assert.match(player.src,/noel.*\.mp3$/);
+  assert.equal(el('music')['aria-pressed'],'false');
+  player.advance(0);
+  assert.equal(el('music')['aria-pressed'],'false');
+  player.advance();
+  assert.equal(el('music')['aria-pressed'],'true');
+  assert.equal(window.navigator.audioSession.type,'playback');
+  fx.play('shake');assert.equal(contexts(),1);
+  assert.equal(fx.music.player,player);assert.ok(!fx.music.bus);
+  fire(2500);
+  assert.ok(player.paused);
+  assert.equal(el('music')['aria-pressed'],'false');
+  assert.equal(el('listen').hidden,false);
+  assert.equal(window.navigator.audioSession.type,'auto');
+});
+test('the in-letter recovery control replaces even a progressing but inaudible player',()=>{
+  const {fx,el,window}=setup({phone:true,Audio:Media});
+  fx.music.receive();const first=fx.music.player;first.advance();
+  assert.equal(el('letter-fix').hidden,false);
+  el('letter-fix').click();
+  const second=fx.music.player;
+  assert.ok(first.paused);assert.notEqual(first,second);
+  assert.match(second.src,/^blob:/);
+  second.advance();
+  first.pauseHandler();
+  assert.equal(fx.music.playing,true);
+  window.pagehide();assert.ok(second.paused);
+  window.pageshow();second.advance();
+  el('letter-music').click();assert.equal(second.paused,true);
+  assert.equal(window.navigator.audioSession.type,'auto');
+  URL.revokeObjectURL(second.src);
+});
+test('phone autoplay denial stays retryable, with no new MP3 request when muted',async()=>{
+  let allowed=false;
+  class Gated extends Media{
+    play(){return allowed?super.play():Promise.reject(Object.assign(Error(),{name:'NotAllowedError'}));}
+  }
+  const silent=setup({phone:true,Audio:Gated,quiet:true});
+  silent.fx.music.receive();assert.ok(!silent.fx.music.player);
+  const {fx,el,document}=setup({phone:true,Audio:Gated});
+  fx.music.receive();await Promise.resolve();
+  assert.equal(el('listen').textContent,'轻触播放圣诞音乐');
+  allowed=true;document.touchend({target:{closest:()=>null}});
+  assert.equal(fx.music.playing,false);
+  fx.music.player.advance();
+  assert.equal(fx.music.playing,true);
 });

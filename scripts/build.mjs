@@ -9,8 +9,12 @@ const out=new URL('dist/',root);
 await rm(new URL('pages/',out),{recursive:true,force:true});
 await mkdir(new URL('server/',out),{recursive:true});await mkdir(new URL('pages/assets/',out),{recursive:true});
 const types={jpg:'image/jpeg',webp:'image/webp',woff:'font/woff',png:'image/png'};
-let html=await read('web/index.html','utf8');
-const scripts=await Promise.all(['vendor/qr.js','render.js','weather.js','magic.js','experience.js','postcard.js','portable.js','delivery.js','media.js','inline.js','app.js'].map(x=>read('web/'+x,'utf8')));
+const previews=JSON.parse(await read('art/first-textures.json','utf8'));
+let html=(await read('web/index.html','utf8')).replace(/@@preview:([\w.-]+)@@/g,(_,file)=>{
+  if(!previews[file])throw Error('Missing inline texture '+file);
+  return previews[file];
+});
+const scripts=await Promise.all(['vendor/qr.js','render.js','weather.js','music.js','magic.js','experience.js','postcard.js','portable.js','delivery.js','media.js','inline.js','app.js'].map(x=>read('web/'+x,'utf8')));
 new Script(scripts.join('\n;\n'));
 const styles=await read('web/style.css','utf8');
 const shaderNames=['quad.vert','stage.frag','solid.vert','solid.frag','print.vert','print.frag','flakes.vert','flakes.frag','crystal.frag','trees.vert','trees.frag'];
@@ -23,7 +27,7 @@ async function assets(template,pages=false){
     const ext=path.extname(file).slice(1);
     const bytes=await read('art/'+file);
     let target;
-    if(pages && !file.startsWith('first-') && file!=='winter-cabin.jpg'){
+    if(pages && !file.startsWith('first-')){
       const hash=createHash('sha256').update(bytes).digest('hex').slice(0,12);
       target='./assets/'+path.basename(file,'.'+ext)+'.'+hash+'.'+ext;
       await writeFile(new URL('pages/'+target,out),bytes);

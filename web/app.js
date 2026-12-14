@@ -47,7 +47,8 @@
     }
     count();
   }
-  const baseRenderer=SnowExperience.start(get('stage')).catch(()=>{
+  const sound=new SLChimes();
+  const baseRenderer=SnowExperience.start(get('stage'),sound).catch(()=>{
     get('wish-hint').textContent='互动素材没能加载。仍可读信或写信。';
     get('stage').removeAttribute('aria-busy');
     return null;
@@ -105,7 +106,7 @@
     get('letter-body').textContent=item.letter;get('letter-sign').textContent=item.from?'—— '+item.from:'';
     if(preview)window.scrollTo({top:0,behavior:'instant'});
     const [scene,img]=await Promise.all([baseRenderer,photo]);
-    if(scene && state.showing===item){scene.setPhoto(img);scene.setName(item.to);}
+    if(scene && state.showing===item){scene.setPhoto(img,!!scene.incoming);scene.setName(item.to);SLTiming('收信照片就绪');}
   }
   function showNotice(title,detail,retry=false){
     panels('notice');header('gift');get('stage').style.visibility=title==='正在拆封'?'':'hidden';get('notice-title').textContent=title;get('notice-text').textContent=detail;get('retry').hidden=!retry;
@@ -157,7 +158,7 @@
   get('back-editor').addEventListener('click',showEditor);
   get('preview').addEventListener('click',()=>{const item=readDraft();if(item)showGift(item,true);});
   get('envelope').addEventListener('click',()=>{
-    const e=get('envelope');if(e.classList.contains('opening'))return;e.classList.add('opening');baseRenderer.then(scene=>scene?.magic.sound.play('open'));
+    const e=get('envelope');if(e.classList.contains('opening'))return;e.classList.add('opening');sound.play('open');
     setTimeout(()=>{e.classList.remove('opening');openDialog(get('letter-dialog'));get('close-letter').focus();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);
   });
   get('close-letter').addEventListener('click',()=>closeDialog(get('letter-dialog')));
@@ -246,9 +247,9 @@
         const [scene,img]=await Promise.all([baseRenderer,SLImage(gift.photo),document.fonts?.ready]);
         if(sharedCard!==card)return;
         if(!scene)throw Error('scene');
-        await SLMedia.artwork(scene,true);
+        await SLMedia.artwork(scene,true,gift.photo===example.photo);
         if(sharedCard!==card)return;
-        const globe=scene.still(img,gift.to,true);
+        const globe=scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to,true);
         const art=SLInvitation(gift,url,globe,scene.assets.portrait);
         data=art.toDataURL('image/jpeg',.965);
         if(!data.startsWith('data:image/jpeg;base64,'))throw Error('export');
@@ -410,12 +411,12 @@
     const scene=await baseRenderer;if(!scene){feedback('水晶球尚未准备好，请重新打开。');return;}
     const img=await SLImage(gift.photo);
     const short=!url && SLFitsNote(gift);
-    try{await Promise.all([SLMedia.artwork(scene,short),document.fonts?.ready]);}
+    try{await Promise.all([SLMedia.artwork(scene,short,gift.photo===example.photo),document.fonts?.ready]);}
     catch{feedback('未能加载贺卡素材，请稍后重试。');return;}
     if(short){
-      const art=SLInvitation(gift,'',scene.still(img,gift.to,true),scene.assets.portrait);
+      const art=SLInvitation(gift,'',scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to,true),scene.assets.portrait);
       const data=art.toDataURL('image/png');posterSet={count:1,page:()=>data};
-    }else posterSet=SLPostcards(gift,url,scene.still(img,gift.to));
+    }else posterSet=SLPostcards(gift,url,scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to));
     posterPage=0;drawPosterPage();openDialog(get('poster-dialog'));
   }
   get('poster-prev').addEventListener('click',()=>{if(posterPage>0){posterPage--;drawPosterPage();}});
@@ -478,7 +479,7 @@
     if(target.type!=='stored'){showNotice('收信地址不完整','请重新识别二维码，或请寄信人复制完整链接。');return;}
     showNotice('正在拆封','正在取出球里的照片和信。');
     try{
-      const res=await request('/api/gifts/'+target.id,{},10000);
+      const res=await request('/api/gifts/'+target.id,{priority:'high'},10000);
       if(hash!==location.hash)return;
       if(res.status===404){showNotice('没有找到这份礼物','请向寄信人核对礼物链接。');return;}
       if(!res.ok)throw Error('network');
@@ -490,7 +491,10 @@
     }
   }
   if(pages && enclosed.trim()==='null'){
-    openPages();
+    const opened=openPages();
+    if(SLDelivery.route(location.hash).type==='stored'){
+      baseRenderer.then(scene=>{if(scene)scene.incoming=opened;});
+    }
     window.addEventListener('hashchange',()=>location.reload());
   }else if(!local && /^\/snow\/?$/.test(location.pathname)){
     readPortable();

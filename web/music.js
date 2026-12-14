@@ -8,6 +8,16 @@ class SLMusic {
     this.letter=document.getElementById('letter-music');
     this.cue=document.getElementById('listen');
     this.quiet=false;this.started=false;this.beat=0;
+    this.trackURL=this.button.dataset?.track;
+    this.attempt=0;
+    const device=window.navigator;
+    this.mobile=!!this.trackURL && typeof Audio!=='undefined' && (
+      device?.maxTouchPoints>0 || /iPhone|iPad|iPod|Android/.test(device?.userAgent||'') ||
+      window.matchMedia?.('(pointer: coarse), (max-width: 760px)').matches
+    );
+    this.local=!this.mobile;
+    this.repair=['music-fix','letter-fix'].map(id=>document.getElementById(id));
+    for(const button of this.repair)button.addEventListener('click',()=>this.replaceTrack());
     try{this.quiet=localStorage.getItem('snowletter-music')==='off';}catch{}
     const toggle=()=>{
       this.quiet=this.playing;
@@ -28,7 +38,7 @@ class SLMusic {
     // renderer, and waiting on a promise would lose that gesture in some apps.
     const unlock=e=>{
       if(!this.gift||this.playing||this.quiet)return;
-      if(e.target.closest?.('#music,#letter-music,#listen,#chimes,a,input,textarea'))return;
+      if(e.target.closest?.('#music,#letter-music,#listen,#chimes,#music-fix,#letter-fix,a,input,textarea'))return;
       this.wake();
     };
     let moved=false;
@@ -49,14 +59,16 @@ class SLMusic {
     this.wake();
   }
   get playing(){
-    return this.player?!!this.audible:!!this.bus && this.ctx?.state==='running';
+    return this.player?!!this.advanced&&!this.player.paused&&!this.player.muted&&this.player.volume!==0:!!this.bus && this.ctx?.state==='running';
   }
   paint(){
     const playing=this.playing;
     this.button.setAttribute('aria-pressed',String(playing));
     this.button.title=playing?'暂停背景音乐':'播放背景音乐';
     this.letter.textContent=playing?'暂停音乐':'播放音乐';
-    this.cue.textContent=this.fileError?'请用浏览器打开后重试':this.retry?'轻触重试播放音乐':'轻触播放圣诞音乐';
+    this.cue.textContent=this.fileError?'轻触切换播放方式':this.retry?'轻触重试播放音乐':'轻触播放圣诞音乐';
+    for(const button of this.repair)button.hidden=!this.player||!playing;
+    if(this.fileError)this.letter.textContent='重试音乐';
     this.cue.hidden=!this.gift||playing||!!this.dismissed;
   }
   wake(manual=false){
@@ -64,8 +76,8 @@ class SLMusic {
     this.started=true;
     if(document.hidden||this.away)return;
     try{
-      if(this.player||(manual&&this.retry&&typeof Audio!=='undefined')){
-        this.playFile();return;
+      if(this.mobile||this.player||(manual&&this.retry&&typeof Audio!=='undefined')){
+        this.playFile(manual);return;
       }
       const ctx=this.context();
       if(this.ctx!==ctx){
@@ -99,7 +111,11 @@ class SLMusic {
     }catch{this.retry=true;this.stop();}
   }
   stop(){
-    if(this.player){this.audible=false;this.player.pause();}
+    if(this.player){
+      ++this.attempt;clearTimeout(this.watchdog);clearTimeout(this.restoreGain);
+      this.advanced=false;this.player.pause();this.session(false);
+      try{this.player.volume=1;}catch{}
+    }
     clearTimeout(this.timer);
     const old=this.bus;
     this.bus=null;this.paint();
@@ -112,6 +128,16 @@ class SLMusic {
     }
   }
   duck(key){
+    if(this.player){
+      // iOS may leave media volume under system control.
+      const player=this.player;
+      try{
+        player.volume=.48;
+        clearTimeout(this.restoreGain);
+        this.restoreGain=setTimeout(()=>{try{player.volume=1;}catch{}},key==='finale'?2480:key==='tap'?290:790);
+      }catch{}
+      return;
+    }
     if(!this.bus)return;
     const t=this.ctx.currentTime,g=this.bus.gain;
     g.cancelScheduledValues(t);g.setTargetAtTime(.31,t,.028);
@@ -150,31 +176,116 @@ class SLMusic {
       for(const ratio of [1,1.46,1.98])tone(slot===3?86:81,t,.0025,.5,.006,ratio);
     }
   }
-  // Some embedded browsers expose Web Audio but cannot resume it even on
-  // tap. Only a manual retry uses a regular audio player, with the same score.
-  playFile(){
-    if(!this.player){
-      const player=new Audio();
-      player.loop=true;player.setAttribute('playsinline','');
-      player.src=URL.createObjectURL(SLMusic.wav());
-      this.player=player;
-      player.addEventListener('playing',()=>{
-        if(this.quiet||this.away||document.hidden){player.pause();return;}
-        this.audible=true;this.fileError=false;this.paint();
-      });
-      const pause=()=>{this.audible=false;this.paint();};
-      player.addEventListener('pause',pause);
-      player.addEventListener('waiting',pause);
-      player.addEventListener('error',()=>{this.fileError=true;pause();});
-    }
-    if(this.player.paused){
-      this.player.play()?.catch(()=>{
-        if(this.away||this.quiet||document.hidden)return;
-        this.fileError=true;this.paint();
-      });
-    }
+  // Use the media playback route directly on phones. Never connect this
+  // element to the Web Audio graph used by shake, open and other effects.
+  session(active){
+    try{
+      const session=window.navigator?.audioSession;
+      if(!session)return;
+      if(active && this.previousType===undefined){
+        this.previousType=session.type;
+        session.type='playback';
+      }else if(!active && this.previousType!==undefined){
+        if(session.type==='playback')session.type=this.previousType;
+        this.previousType=undefined;
+      }
+    }catch{} // Optional, e.g. older iOS webviews.
   }
-  static wav(){
+  replaceTrack(){
+    const old=this.player;
+    if(!old)return;
+    this.stop();
+    this.player=null;
+    old.remove();
+    if(this.localURL){URL.revokeObjectURL(this.localURL);this.localURL=null;}
+    this.local=!this.local;
+    this.fileError=false;
+    this.playFile(true);
+  }
+  makePlayer(){
+    const p=new Audio();
+    p.loop=true;p.muted=false;p.preload='none';
+    p.setAttribute('playsinline','');p.setAttribute('webkit-playsinline','');
+    const current=()=>this.player===p;
+    const inactive=()=>!current()||this.quiet||this.away||document.hidden;
+    const paused=()=>{
+      if(!current())return;
+      clearTimeout(this.watchdog);clearTimeout(this.restoreGain);
+      try{p.volume=1;}catch{}
+      this.advanced=false;this.session(false);this.paint();
+    };
+    const fail=()=>{
+      if(!current())return;
+      this.fileError=true;
+      p.pause();paused();
+    };
+    const watch=ms=>{
+      clearTimeout(this.watchdog);
+      this.watchdog=setTimeout(()=>{
+        // Some WebViews keep paused=false and even fire "playing" with
+        // a frozen clock. A running clock still cannot verify speaker output.
+        if(!current()||inactive())return;
+        if(!progress())fail();
+      },ms);
+    };
+    const progress=()=>{
+      if(inactive()||p.paused||p.muted||p.volume===0||p.seeking)return false;
+      if(!Number.isFinite(p.currentTime)||p.currentTime===this.lastTime)return false;
+      this.lastTime=p.currentTime;
+      if(!this.advanced){
+        this.advanced=true;this.fileError=false;this.retry=false;
+        this.session(true);this.paint();
+      }
+      watch(2500);return true;
+    };
+    p.addEventListener('playing',()=>{
+      if(inactive()){p.pause();return;}
+      this.session(true);
+      if(!progress())watch(2500);
+    });
+    p.addEventListener('timeupdate',progress);
+    p.addEventListener('pause',()=>{if(p.paused)paused();});
+    p.addEventListener('waiting',()=>{
+      if(inactive())return;
+      this.advanced=false;this.paint();watch(6000);
+    });
+    p.addEventListener('error',fail);
+    if(!this.local && this.trackURL)p.src=this.trackURL;
+    else {
+      this.local=true;
+      this.localURL=URL.createObjectURL(SLMusic.wav(3.8));p.src=this.localURL;
+    }
+    this.player=p;
+    document.body?.append(p);
+  }
+  playFile(manual=false){
+    if(!this.player)this.makePlayer();
+    const p=this.player;
+    if(this.fileError){
+      if(manual)this.replaceTrack();
+      return;
+    }
+    if(this.playing)return;
+    if(!p.paused){
+      if(!manual)return;
+      p.pause();
+    }
+    const attempt=++this.attempt;
+    this.lastTime=p.currentTime;p.muted=false;
+    if(manual)this.session(true);
+    const denied=error=>{
+      if(this.player!==p||this.attempt!==attempt||this.away||this.quiet||document.hidden)return;
+      clearTimeout(this.watchdog);
+      this.fileError=!['NotAllowedError','AbortError'].includes(error?.name);
+      this.advanced=false;this.session(false);this.paint();
+    };
+    clearTimeout(this.watchdog);
+    this.watchdog=setTimeout(()=>{
+      if(this.player===p&&!this.advanced){this.fileError=true;this.stop();}
+    },6500);
+    try{p.play()?.catch(denied);}catch(error){denied(error);}
+  }
+  static wav(gain=1){
     // Generate one seamless mono loop locally, without adding an audio download.
     const rate=22050,beats=this.score.length*6,size=Math.round(beats*this.step*rate);
     const mix=new Float32Array(size);
@@ -198,7 +309,7 @@ class SLMusic {
     for(const [k,v] of [[4,36+2*size],[16,16],[24,rate],[28,2*rate],[40,2*size]])view.setUint32(k,v,true);
     for(const [k,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(k,v,true);
     for(let i=0;i<size;i++){
-      const v=mix[i]*52000;
+      const v=mix[i]*52000*gain;
       view.setInt16(44+2*i,v>32767?32767:v< -32767?-32767:v,true);
     }
     return new Blob([bytes],{type:'audio/wav'});

@@ -276,3 +276,6 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
   .letter .dialog-top{gap:.25rem}.letter-logo{font-size:1.48rem}
   #letter-music{padding:.35rem .42rem;font-size:.76rem}
 }
+
+.audio-fix{display:block;margin:.5rem auto 0;padding:.4rem .6rem;background:none;border:0;font: .84rem/1.5 var(--sans);color:#77432e;text-decoration:underline;text-underline-offset:.21rem;text-decoration-color:#aa9166}
+.audio-fix:not([hidden])+.recipient-save{margin-top:.28rem}

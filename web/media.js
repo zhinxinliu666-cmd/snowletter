@@ -60,10 +60,10 @@ const SLMedia=(()=>{
     if(sample)keys.push('sample');
     await Promise.all(keys.map(key=>upgrade(scene,key)));
   }
-  // For standalone interactive gifts, embed images and fonts only when saving.
+  // For standalone interactive gifts, embed images, fonts and the carol only when saving.
   // Never substitute text in a user's letter, or load a URL supplied by a gift.
   async function embed(template){
-    const urls=new Set(template.match(/\.\/assets\/[a-z0-9-]+\.[a-f0-9]{12}\.(?:webp|woff|jpg)/g)||[]);
+    const urls=new Set(template.match(/\.\/assets\/[a-z0-9-]+\.[a-f0-9]{12}\.(?:webp|woff|jpg|mp3)/g)||[]);
     const assets=await Promise.all([...urls].map(async name=>{
       const res=await fetch(name,{cache:'force-cache',credentials:'omit',referrerPolicy:'no-referrer'});
       if(!res.ok)throw Error('asset unavailable');

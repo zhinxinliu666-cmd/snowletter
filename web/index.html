@@ -28,8 +28,23 @@
 <div class="brand" aria-label="Snowletter 雪中来信"><span class="brand-mark"><svg aria-hidden="true"><use href="#snow-symbol"/></svg></span><span lang="en" class="wordmark">Snowletter</span><span class="brand-cn">冬日邮局</span></div>
 <div class="mast-actions">
 <button type="button" id="music" data-track="@@asset:noel.mp3@@" class="top-link" aria-label="背景音乐" title="播放背景音乐" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V6l11-2v11M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></svg></button>
-<button type="button" id="chimes" class="top-link" aria-label="音效" title="关闭音效" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="on" d="M15.5 8.3a5.5 5.5 0 0 1 0 7.4M18.3 5.3a9.5 9.5 0 0 1 0 13.4"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg></button><button class="top-link" type="button" id="exit-view" aria-label="退出近看">×</button><button class="top-link" id="show-example" hidden type="button"><svg aria-hidden="true"><use href="#mail-symbol"/></svg>拆一封示例</button><button class="top-link" id="back-editor" type="button" hidden>返回制作</button><a class="top-link" id="make-own" hidden href="/">制作我的水晶球</a></div></div></header>
+<button type="button" id="chimes" class="top-link" aria-label="音效" title="关闭音效" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="on" d="M15.5 8.3a5.5 5.5 0 0 1 0 7.4M18.3 5.3a9.5 9.5 0 0 1 0 13.4"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg></button><button class="top-link" type="button" id="exit-view" aria-label="退出近看">×</button><button class="top-link" id="show-example" hidden type="button"><svg aria-hidden="true"><use href="#mail-symbol"/></svg>拆一封示例</button><button class="top-link" id="back-editor" type="button" hidden>返回制作</button><a class="top-link" id="make-own" data-compose hidden href="/">写新贺卡</a></div></div></header>
 <main class="wrap layout" id="layout">
+<section class="desk reception" id="recipient" hidden aria-labelledby="recv-title">
+<h1 id="recv-title">雪中<span>来信</span>。</h1><p class="intro" id="recv-intro">有人把一个冬天寄给了你。</p>
+<button type="button" id="envelope" class="envelope" aria-label="拆开贺卡">
+<span class="env-face" aria-hidden="true"><span class="env-rules"></span><span class="env-flap"></span><span class="env-fold"></span><span class="wax"><svg><use href="#snow-symbol"/></svg></span><span class="env-to" id="env-to"></span></span>
+<span class="mail-copy"><strong id="mail-to"></strong><span id="mail-from"></span></span>
+<span class="open-label"><svg aria-hidden="true"><use href="#mail-symbol"/></svg>拆开贺卡</span></button><p class="sender-line" id="sender-line"></p>
+<div class="receipt-tools">
+<div class="receipt-actions">
+  <a data-compose href="/" class="primary send-own"><svg aria-hidden="true"><use href="#send-symbol"/></svg>我也寄一张贺卡</a>
+  <button type="button" data-edit class="primary send-own" hidden>返回制作</button>
+  <button id="recipient-poster" class="keep-letter" type="button"><svg aria-hidden="true"><use href="#download-symbol"/></svg><span aria-live="polite">保存来信</span></button>
+</div>
+<button hidden type="button" id="music-fix" class="audio-fix">听不到音乐？换个方式播放</button>
+</div>
+</section>
 <section class="visual" aria-label="互动水晶球"><div class="exhibit">
 <div class="stage" id="stage" aria-busy="true">
   <img id="first-globe" alt="" width="300" height="300" src="@@preview:first-globe.webp@@">
@@ -51,10 +66,10 @@
 </div></section>
 <section class="desk" id="editor" hidden aria-labelledby="editor-title">
 <h1 id="editor-title">寄一场<span>雪</span>。</h1>
-<p class="intro">把合照藏进水晶球，把想说的话封进信里。</p>
+<p class="intro compose-guide">选一张照片<i aria-hidden="true"></i>写下祝福<i aria-hidden="true"></i>分享给朋友</p>
 <form id="gift-form" novalidate>
 <div class="upload-box" id="drop-zone">
-<button type="button" id="choose-photo" class="photo-pick"><span id="thumb" class="thumb"><svg aria-hidden="true"><use href="#pic-symbol"/></svg></span><span><strong id="photo-label">放入一张照片</strong><small id="photo-detail">点击选择，也可以拖进来</small></span></button>
+<button type="button" id="choose-photo" class="photo-pick"><span id="thumb" class="thumb"><svg aria-hidden="true"><use href="#pic-symbol"/></svg></span><span><strong id="photo-label">放入一张照片</strong><small id="photo-detail">轻触选择照片</small></span></button>
 <button id="use-sample" class="fine-button" type="button">用示例试试</button><input id="photo-file" type="file" accept="image/*" class="visually-hidden" tabindex="-1" aria-label="上传照片">
 </div>
 <div class="paper-editor">
@@ -67,31 +82,23 @@
 <p>不用网络就能保存。图片会显示正文，不含二维码。</p>
 <div class="rescue-row"><button type="button" class="text-button" id="rescue-html">保存互动文件</button>
 <button type="button" id="handoff" class="text-button">把原稿交给旧站寄出</button></div></div>
-<button class="primary" id="generate" type="submit"><svg aria-hidden="true"><use href="#send-symbol"/></svg><span>生成扫码贺卡</span></button>
+<button class="primary" id="generate" type="submit"><svg aria-hidden="true"><use href="#send-symbol"/></svg><span>生成贺卡并分享</span></button>
 <p class="access-note">自选照片或超长信件会尝试在线保存。连接失败时可用压缩预览。拿到二维码或链接的人都能查看。</p>
 <div class="editor-tools"><button class="text-button" type="button" id="preview">预览收礼效果</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-poster">保存信纸图片</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-file">保存互动文件</button></div>
 </form>
 </section>
-<section class="desk reception" id="recipient" hidden aria-labelledby="recv-title">
-<h1 id="recv-title">雪中<span>来信</span>。</h1><p class="intro" id="recv-intro">有人把一个冬天寄给了你。</p>
-<button type="button" id="envelope" class="envelope" aria-label="拆开贺卡">
-<span class="env-face" aria-hidden="true"><span class="env-rules"></span><span class="env-flap"></span><span class="env-fold"></span><span class="wax"><svg><use href="#snow-symbol"/></svg></span><span class="env-to" id="env-to"></span></span>
-<span class="open-label"><svg aria-hidden="true"><use href="#mail-symbol"/></svg>拆开贺卡</span></button><p class="sender-line" id="sender-line"></p>
-<button hidden type="button" id="music-fix" class="audio-fix">听不到音乐？换个方式播放</button>
-<button id="recipient-poster" class="recipient-save text-button" type="button"><svg aria-hidden="true"><use href="#download-symbol"/></svg>珍藏这张贺卡</button>
-</section>
 <section class="desk" id="notice" hidden aria-labelledby="notice-title"><h1 id="notice-title">正在拆封</h1><p class="intro" id="notice-text">正在取出球里的照片和信。</p><button type="button" id="retry" class="primary" hidden>重新打开</button></section></main>
 <dialog id="ready" aria-labelledby="share-title"><div class="share-paper">
-<div class="dialog-top"><h2 id="share-title">扫码贺卡</h2><button type="button" class="close" id="close-share" aria-label="关闭分享">×</button></div>
+<div class="dialog-top"><h2 id="share-title">分享给朋友</h2><button type="button" class="close" id="close-share" aria-label="关闭分享">×</button></div>
 <div class="card-preview" aria-busy="true">
   <p id="preparing-card" role="status">正在装进水晶球…</p>
   <img id="invitation" alt="可保存的圣诞贺卡。识别图中二维码，可打开这只水晶球和贺信。" hidden>
 </div>
-<p class="share-intro" id="card-guide">长按保存图片，发给朋友。对方可长按识别图中二维码。</p>
+<p class="share-intro" id="card-guide" aria-live="polite">长按保存图片，发给朋友。对方可长按识别图中二维码。</p>
 <div class="card-actions">
-  <a class="primary" id="save-invitation" download="雪中来信-扫码贺卡.jpg" hidden><svg aria-hidden="true"><use href="#download-symbol"/></svg>保存贺卡</a>
   <button id="copy-image" type="button" class="primary" hidden>复制图片</button>
-  <button id="system-share" type="button" class="primary" hidden><svg aria-hidden="true"><use href="#send-symbol"/></svg>分享图片</button>
+  <button id="system-share" type="button" class="primary" hidden><svg aria-hidden="true"><use href="#send-symbol"/></svg>分享给朋友</button>
+  <a class="primary" id="save-invitation" download="雪中来信-扫码贺卡.jpg" hidden><svg aria-hidden="true"><use href="#download-symbol"/></svg>保存贺卡图片</a>
 </div>
 <div class="link-tools"><a id="open-result" href="/" target="_blank" rel="noopener noreferrer">打开收信页</a>
 <button class="text-button" type="button" id="copy">复制链接</button>
@@ -100,7 +107,12 @@
 <label class="visually-hidden" for="gift-url">礼物链接</label><input id="gift-url" readonly hidden>
 <p class="status" id="copy-status" aria-live="polite"></p>
 </div></dialog>
-<dialog id="letter-dialog" aria-labelledby="letter-title"><div class="letter"><div class="dialog-top"><span class="letter-logo" lang="en">Snowletter</span><button id="letter-music" type="button">播放音乐</button><button type="button" class="close" id="close-letter" aria-label="收起贺卡">×</button></div><h2 id="letter-title">给你</h2><div class="letter-body" id="letter-body"></div><p id="letter-sign" class="letter-sign"></p><button hidden type="button" id="letter-fix" class="audio-fix">听不到音乐？换个方式播放</button><div class="letter-foot" aria-hidden="true"><svg><use href="#snow-symbol"/></svg></div></div></dialog>
+<dialog id="letter-dialog" aria-labelledby="letter-title"><div class="letter"><div class="dialog-top"><span class="letter-logo" lang="en">Snowletter</span><button id="letter-music" type="button">播放音乐</button><button type="button" class="close" id="close-letter" aria-label="收起贺卡">×</button></div><h2 id="letter-title">给你</h2><div class="letter-body" id="letter-body"></div><p id="letter-sign" class="letter-sign"></p><button hidden type="button" id="letter-fix" class="audio-fix">听不到音乐？换个方式播放</button><div class="letter-foot" aria-hidden="true"><svg><use href="#snow-symbol"/></svg></div>
+<div class="letter-actions">
+  <a class="primary send-own" data-compose href="/"><svg aria-hidden="true"><use href="#send-symbol"/></svg>我也寄一张贺卡</a>
+  <button class="primary send-own" type="button" data-edit hidden>返回制作</button>
+  <button class="keep-letter" type="button" id="letter-poster"><svg aria-hidden="true"><use href="#download-symbol"/></svg><span aria-live="polite">保存来信</span></button>
+</div></div></dialog>
 <dialog id="poster-dialog" aria-labelledby="poster-title"><div class="poster-sheet"><div class="dialog-top"><h2 id="poster-title">信纸图片</h2><button class="close" type="button" id="close-poster" aria-label="关闭图片">×</button></div><p>这张图包含正文，不用扫码。手机可长按保存。</p><img id="poster-image" alt="含水晶球、照片和完整祝福的贺卡"><div id="poster-pages" class="poster-pages" hidden><button type="button" id="poster-prev">上一张</button><span id="poster-number"></span><button type="button" id="poster-next">下一张</button></div><button type="button" id="copy-poster" class="primary" hidden>复制这张图片</button><p id="poster-info" role="status"></p><a id="download-poster" class="primary" download="雪中来信.png">下载高清图片</a></div></dialog>
 <form id="continue-form" method="post" enctype="application/x-www-form-urlencoded" target="_blank" rel="noopener" hidden><input type="hidden" name="parcel" id="parcel-payload"></form>
 <div id="assets" hidden aria-hidden="true"><img id="env-data" alt="" src="@@preview:environment.webp@@" data-full="@@asset:environment.webp@@"><img id="base-data" alt="" src="@@preview:base.webp@@" data-full="@@asset:base.webp@@"><img id="objects-data" alt="" src="@@preview:objects.webp@@" data-full="@@asset:objects.webp@@"><img id="glass-data" alt="" src="@@preview:glass.webp@@" data-full="@@asset:glass.webp@@"><img id="chalet-data" alt="" src="@@preview:chalet.webp@@" data-full="@@asset:chalet.webp@@"><img id="train-data" alt="" src="@@preview:train.webp@@" data-full="@@asset:train.webp@@"><img id="sample-data" alt="" src="@@preview:winter-cabin.jpg@@" data-full="@@asset:winter-cabin.jpg@@" ></div>

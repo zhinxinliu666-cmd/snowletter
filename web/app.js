@@ -6,7 +6,16 @@
   const origin=development?location.origin:hosted, local=!protocolOK;
   const pages=protocolOK && !!document.querySelector('meta[name="snowletter-host"][content="pages"]');
   const home=pages?new URL('./',location.href).href:origin+'/';
-  const draftKey=pages?'snowletter-pages-v1:'+home:'snowletter-draft-v2';
+  // A recipient gets a blank composition with its own reload-safe draft.
+  // The new URL has neither the incoming fragment nor a previous sender's draft.
+  const composeURL=home+'?write=1';
+  const writing=!local&&!location.hash&&new URLSearchParams(location.search).get('write')==='1';
+  let draftKey=pages?'snowletter-pages-v1:'+home:'snowletter-draft-v2';
+  if(writing){
+    const id=history.state?.snowDraft||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    try{history.replaceState({...history.state,snowDraft:id},'');}catch{}
+    draftKey+=':write:'+id;
+  }
   const openDialog=dialog=>{
     if(dialog.hasAttribute('open'))return;
     try{dialog.showModal();}catch{dialog.setAttribute('open','');}
@@ -56,17 +65,25 @@
   const panels=(which)=>{
     for(const id of ['editor','recipient','notice'])get(id).hidden=id!==which;
     state.mode=which;get('layout').dataset.view=which;
+    get('shell').dataset.screen=which;
     if(which!=='notice')SLTiming(which==='editor'?'可写信':'可拆信');
   };
   function header(which){
     get('show-example').hidden=which!=='editor';get('back-editor').hidden=which!=='preview';
-    get('make-own').hidden=which!=='gift';get('make-own').href=home;
+    for(const link of document.querySelectorAll('[data-compose]')){
+      link.hidden=which!=='gift';link.href=composeURL;
+    }
+    for(const button of document.querySelectorAll('[data-edit]')){
+      button.hidden=which!=='preview';
+      button.textContent=state.showing===example?'开始写贺卡':'返回继续编辑';
+    }
+    get('recipient-poster').hidden=get('letter-poster').hidden=which==='preview';
   }
   function feedback(text=''){get('form-status').textContent=text;}
   function dirty(){
     state.revision++;state.ticket=null;state.url='';state.lastGift=null;
     forgetCard();get('gift-url').value='';get('copy-status').textContent='';get('recovery').hidden=true;
-    get('generate').querySelector('span').textContent='生成扫码贺卡';feedback();count();remember();
+    get('generate').querySelector('span').textContent='生成贺卡并分享';feedback();count();remember();
   }
   function readDraft(check=true){
     if(!state.choice){if(check){feedback('先选一张照片，也可以用示例照片试试。');get('choose-photo').focus();}return null;}
@@ -85,7 +102,7 @@
   }
   async function showEditor(){
     sound.music.gift=false;sound.music.paint();
-    state.showing=null;panels('editor');header('editor');get('generate').querySelector('span').textContent=state.url?'查看扫码贺卡':'生成扫码贺卡';get('stage').style.visibility='';
+    state.showing=null;panels('editor');header('editor');get('generate').querySelector('span').textContent=state.url?'分享我的贺卡':'生成贺卡并分享';get('stage').style.visibility='';
     get('stage-label').textContent=state.choice==='upload'?'你的照片':'示例照片';
     const scene=await baseRenderer;
     if(scene && state.mode==='editor'){
@@ -103,6 +120,9 @@
     get('stage').style.visibility='';get('stage-label').textContent='专属水晶球';
     get('recv-intro').textContent=item.to?item.to+'，这场雪寄给你。':'有人把一个冬天寄给了你。';
     get('env-to').textContent=item.to?item.to+' 亲启':'请你亲启';
+    get('mail-to').textContent=item.to?item.to+'，亲启':'有一张贺卡给你';
+    get('mail-from').textContent=item.from?'来自 '+item.from:'一封圣诞来信';
+    get('envelope').setAttribute('aria-describedby','mail-to mail-from');
     get('sender-line').textContent=item.from?'寄信人 · '+item.from:'';
     get('letter-title').textContent=item.to||'亲爱的你';
     get('letter-body').textContent=item.letter;get('letter-sign').textContent=item.from?'—— '+item.from:'';
@@ -157,11 +177,30 @@
   get('shake').addEventListener('click',()=>baseRenderer.then(r=>r?.shake()));
   get('zoom').addEventListener('click',()=>baseRenderer.then(r=>r?.toggleZoom()));
   get('show-example').addEventListener('click',()=>showGift(example,true));
-  get('back-editor').addEventListener('click',showEditor);
+  function editAgain(){
+    closeDialog(get('letter-dialog'));
+    showEditor();
+    frameEditor();
+  }
+  function frameEditor(){
+    if(matchMedia('(max-width:760px), (max-aspect-ratio:9/10)').matches){
+      requestAnimationFrame(()=>{
+        if(state.mode==='editor')get('editor').scrollIntoView({behavior:'instant',block:'center'});
+      });
+    }
+  }
+  get('back-editor').addEventListener('click',editAgain);
+  for(const button of document.querySelectorAll('[data-edit]'))button.addEventListener('click',editAgain);
   get('preview').addEventListener('click',()=>{const item=readDraft();if(item)showGift(item,true);});
   get('envelope').addEventListener('click',()=>{
     const e=get('envelope');if(e.classList.contains('opening'))return;e.classList.add('opening');sound.play('open');
-    setTimeout(()=>{e.classList.remove('opening');openDialog(get('letter-dialog'));get('close-letter').focus();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);
+    const opening=state.showing;
+    setTimeout(()=>{
+      e.classList.remove('opening');
+      if(!opening||state.showing!==opening)return;
+      const dialog=get('letter-dialog');
+      openDialog(dialog);dialog.scrollTop=0;get('close-letter').focus({preventScroll:true});
+    },matchMedia('(prefers-reduced-motion: reduce)').matches?0:420);
   });
   get('close-letter').addEventListener('click',()=>closeDialog(get('letter-dialog')));
   for(const id of ['letter-dialog','ready','poster-dialog'])get(id).addEventListener('click',e=>{if(e.target===get(id))closeDialog(get(id));});
@@ -182,7 +221,6 @@
     try{return await fetch(origin+path,{...options,credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});}
     finally{clearTimeout(timer);}
   }
-  const cardHelp='复制图片粘贴到聊天框，或保存后发送。对方长按识别图中二维码就能拆信。';
   // Prepare the actual image file before a second, deliberate tap. Waiting for
   // rendering inside navigator.share would cost the user gesture in mobile browsers.
   function forgetCard(){
@@ -222,7 +260,7 @@
     const ready=get('ready'),isExample=gift===example;
     const embedded=pages && url.startsWith(home+'#p.'),previewPhoto=embedded && gift.photo!==example.photo;
     get('make-light').hidden=!(pages && url.startsWith(home+'#g.'));
-    get('share-title').textContent=isExample?'示例扫码贺卡':previewPhoto?'扫码贺卡 · 照片预览版':'扫码贺卡';
+    get('share-title').textContent=isExample?'示例贺卡':previewPhoto?'分享给朋友 · 预览版':'分享给朋友';
     const cached=sharedCard?.url===url && sharedCard.data;
     if(!cached)forgetCard();
     const card=cached?sharedCard:{gift,url,file:null,data:null};sharedCard=card;
@@ -233,7 +271,10 @@
       display.hidden=link.hidden=false;
       system.hidden=!card.canShare;
       get('copy-image').hidden=!!card.canShare||!canCopyImage();
-      get('card-guide').textContent=previewPhoto?'扫码后显示压缩照片，正文完整。请发送原图，或直接复制链接。':embedded?'祝福已装进二维码。请发原图，长按识别即可拆信。':card.help;
+      const mobile=matchMedia('(pointer: coarse), (max-width:760px)').matches;
+      const send=card.canShare?'点「分享给朋友」发送贺卡图片。':mobile?'长按上图保存，再用微信发送原图。':
+        canCopyImage()?'复制图片，粘贴到聊天框发送。':'保存图片，再发给朋友。';
+      get('card-guide').textContent=(card.qrOnly?'已生成备用二维码。':'')+send+'朋友长按识别二维码即可拆信。'+(previewPhoto?'照片已压缩，正文完整。':'');
     }
     if(cached)paint();
     else{
@@ -255,13 +296,12 @@
         const art=SLInvitation(gift,url,globe,scene.assets.portrait);
         data=art.toDataURL('image/jpeg',.965);
         if(!data.startsWith('data:image/jpeg;base64,'))throw Error('export');
-        card.help=matchMedia('(pointer: coarse)').matches?'可长按图片保存。发给朋友后，对方长按识别图中二维码就能拆信。':(canCopyImage()&&!card.canShare?cardHelp:'保存图片，或右键复制到聊天框。对方长按识别图中二维码就能拆信。');
       }catch{
         // Still give the sender a scannable destination if the large canvas fails.
         const qr=document.createElement('canvas');SLDrawQR(qr,url,14);
         data=qr.toDataURL('image/jpeg',1);
         if(!data.startsWith('data:image/jpeg;base64,'))throw Error('qr');
-        card.help='贺卡图片暂未绘制成功。可以先保存这个二维码，扫码一样能打开这封信。';
+        card.qrOnly=true;
       }
       if(sharedCard!==card)return;
       card.data=data;card.file=shareImageFile(data);
@@ -371,7 +411,7 @@
       if(version!==state.revision)return;
       if(err.code===409){state.ticket=null;remember();}
       feedback(sharingError(err));get('recovery').hidden=false;
-    }finally{state.send=false;button.disabled=false;button.querySelector('span').textContent=state.url?'查看扫码贺卡':'生成扫码贺卡';}
+    }finally{state.send=false;button.disabled=false;button.querySelector('span').textContent=state.url?'分享我的贺卡':'生成贺卡并分享';}
   });
   get('share-flat').addEventListener('click',()=>poster(readDraft(),''));
   get('rescue-html').addEventListener('click',()=>{const item=readDraft();if(item)saveGift(item);});
@@ -408,13 +448,13 @@
     get('poster-pages').hidden=posterSet.count<=1;get('poster-prev').disabled=posterPage===0;get('poster-next').disabled=posterPage===posterSet.count-1;
     get('poster-number').textContent=(posterPage+1)+' / '+posterSet.count;
   }
-  async function poster(gift,url){
+  async function poster(gift,url,onError=feedback){
     if(!gift)return;
-    const scene=await baseRenderer;if(!scene){feedback('水晶球尚未准备好，请重新打开。');return;}
+    const scene=await baseRenderer;if(!scene){onError('水晶球尚未准备好，请重新打开。');return;}
     const img=await SLImage(gift.photo);
     const short=!url && SLFitsNote(gift);
     try{await Promise.all([SLMedia.artwork(scene,short,gift.photo===example.photo),document.fonts?.ready]);}
-    catch{feedback('未能加载贺卡素材，请稍后重试。');return;}
+    catch{onError('未能加载贺卡素材，请稍后重试。');return;}
     if(short){
       const art=SLInvitation(gift,'',scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to,true),scene.assets.portrait);
       const data=art.toDataURL('image/png');posterSet={count:1,page:()=>data};
@@ -437,7 +477,22 @@
       && state.lastGift.letter===gift.letter && state.lastGift.from===gift.from)shareOptions(gift,state.url);
     else poster(gift,'');
   }
-  get('recipient-poster').addEventListener('click',recipientCard);
+  // Keep the personal letter as a picture. The share sheet belongs to the sender.
+  async function keepLetter(event){
+    const item=state.showing,button=event.currentTarget;
+    if(!item||button.disabled)return;
+    const label=button.querySelector('span');
+    let failed=false;
+    button.disabled=true;label.textContent='正在出图…';
+    try{await poster(item,'',()=>{failed=true;});}
+    catch{failed=true;}
+    finally{
+      label.textContent=failed?'重试保存':'保存来信';
+      button.disabled=false;
+    }
+  }
+  get('recipient-poster').addEventListener('click',keepLetter);
+  get('letter-poster').addEventListener('click',keepLetter);
   get('close-poster').addEventListener('click',()=>closeDialog(get('poster-dialog')));
   async function openGift(id){
     showNotice('正在拆封','正在取出球里的照片和信。');
@@ -515,5 +570,8 @@
   }else if(!local && /^\/g\/[A-Za-z0-9_-]{32}\/?$/.test(location.pathname)){openGift(location.pathname.split('/')[2]);}
   else if(!local && /^\/example\/?$/.test(location.pathname)){openPublishedGift(example);}
   else{restore();showEditor();}
-  if(local)get('make-own').addEventListener('click',e=>{e.preventDefault();showEditor();window.scrollTo(0,0);});
+  if(writing)frameEditor();
+  if(local)for(const link of document.querySelectorAll('[data-compose]')){
+    link.addEventListener('click',e=>{e.preventDefault();editAgain();});
+  }
 })();

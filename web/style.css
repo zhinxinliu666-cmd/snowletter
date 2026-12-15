@@ -24,6 +24,7 @@
   min-height:calc(100svh - 4.25rem);
 }
 .visual,.desk{min-width:0}
+.visual{grid-area:1 / 1}
 .visual{position:relative;align-self:center}
 .exhibit{position:relative;display:flex;flex-direction:column;align-items:center}
 .stage{
@@ -45,7 +46,7 @@
 .gesture-area{z-index:1;cursor:grab;touch-action:none;user-select:none;border-radius:50% 50% 36% 36%;-webkit-tap-highlight-color:transparent}
 .gesture-area:focus-visible{outline-offset:-10px}
 .gesture-area.dragging{cursor:grabbing}
-.exhibit-foot,.drag-hint,.shake,.zoom,.primary,.open-label,.recipient-save{display:flex;align-items:center;gap:.5rem}
+.exhibit-foot,.drag-hint,.shake,.zoom,.primary,.open-label{display:flex;align-items:center;gap:.5rem}
 .exhibit-foot{
   position:relative;z-index:2;justify-content:center;gap:.4rem;
   color:#fff1db;background:linear-gradient(125deg,#221810a8,#25160dcc);
@@ -71,7 +72,7 @@ h1,h2{font-family:var(--serif);font-weight:400}h1{font-size:clamp(2.8rem,4.4vw,4
 .paper-editor{margin-top:1.1rem;padding:.35rem 1rem .15rem;border:1px solid #d1c7b1;border-radius:4px;background:#fffdf6;box-shadow:0 2px 0 -1px #f7f0df,0 2px 0 #d7cdb7}.address,.end-row{display:flex;align-items:baseline}.address{gap:.65rem;padding:.42rem 0;font: .9rem/1.65 var(--serif);color:#775f4c}.address span{flex:none}.address input,.paper-editor textarea{background:transparent;border:0;border-radius:0;min-width:0;color:#333b30;font:1rem/1.65 var(--serif)}.address input{width:100%;flex:1}.address input::placeholder,.paper-editor textarea::placeholder{color:#858073;opacity:1}.paper-editor textarea{display:block;width:100%;height:6.39rem;min-height:6rem;max-height:18rem;resize:vertical;padding:.42rem 0;border-top:1px solid #ddcfb847;line-height:1.96rem;background:repeating-linear-gradient(transparent 0,transparent calc(1.96rem - 1px),#c3ad8d47 calc(1.96rem - 1px),#c3ad8d47 1.96rem) 0 .44rem}.end-row{border-top:1px solid #ddcfb899;gap:.5rem}.signature{flex:1;min-width:0}.count{color:#81796c;font:.76rem var(--sans);white-space:nowrap}
 .primary{justify-content:center;min-height:3.04rem;width:100%;padding:.55rem .8rem;color:#fff8ea;background:var(--wine);border:1px solid #75302b;border-radius:5px;text-decoration:none;font-weight:570;letter-spacing:.045em}.primary:hover{background:#723127}.primary:active{transform:translateY(1px)}.form-status:empty{height:.95rem}.form-status:not(:empty){margin:.64rem 0}.status{font-size:.90rem;color:#81392f;line-height:1.6}.editor-tools,.share-saves{display:flex;justify-content:center;gap:.66rem;align-items:center;flex-wrap:wrap;margin:.53rem 0 0}.editor-tools>span{color:#aa967f}.editor-tools button{font-size:.83rem}
 .recovery{margin:.5rem 0 .75rem;padding:.7rem;background:#f5e4c4;border:1px solid #d5b076;border-radius:4px}.recovery p{font-size:.87rem;margin:.4rem 0 0;color:#634f3a}.recovery .primary{min-height:2.5rem;background:var(--pine);border-color:var(--pine);font-size:.91rem}
-.envelope{display:block;width:100%;padding:0;background:none;border:0;color:var(--wine)}.recipient-save{margin:1.15rem auto 0;justify-content:center;font-size:.9rem}.recipient-save svg{width:1rem;height:1rem}
+.envelope{display:block;width:100%;padding:0;background:none;border:0;color:var(--wine)}
 .env-face{display:block;overflow:hidden;isolation:isolate;position:relative;aspect-ratio:1.88;width:100%;background:linear-gradient(115deg,#dfccab,#f0dfc1 38%,#e4d1af);border:1px solid #b9a580;border-radius:3px;box-shadow:0 7px 14px -8px #72593980,inset 0 0 20px #b1a07c38;transition:transform .45s,box-shadow .45s}
 .env-rules{position:absolute;inset:8px;border:1px solid #a78c603d}
 .env-flap,.env-fold{position:absolute;inset:0;pointer-events:none}
@@ -100,7 +101,7 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
   #stage-data{display:none}#portrait-data{display:block}
   .room{background:linear-gradient(#1f0e08a1,#1f0e0894),var(--floor) center bottom/100% auto}
   #room-view{
-    left:-6px;right:-6px;top:-6px;height:calc((var(--display)*.72 + 4.05rem)/.434);
+    left:-6px;right:-6px;top:-6px;height:calc((var(--display)*.72 + 4.05rem + var(--mail-space,0rem))/.434);
     mask-image:linear-gradient(#000 85%,transparent);-webkit-mask-image:linear-gradient(#000 85%,transparent)
   }
   .room:after{background:linear-gradient(#050915b0,transparent 8%,transparent 55%,#2e100c70)}
@@ -278,4 +279,99 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 }
 
 .audio-fix{display:block;margin:.5rem auto 0;padding:.4rem .6rem;background:none;border:0;font: .84rem/1.5 var(--sans);color:#77432e;text-decoration:underline;text-underline-offset:.21rem;text-decoration-color:#aa9166}
-.audio-fix:not([hidden])+.recipient-save{margin-top:.28rem}
+
+/* Keep the invitation and the new-card actions available before and after opening. */
+.mail-copy,#shell[data-screen=recipient] #make-own{display:none}
+#sender-line,#recv-intro{overflow-wrap:anywhere}
+.open-label{
+  background:linear-gradient(#9d4637,#803126);border:1px solid #79352e;border-radius:5px;
+  min-height:2.9rem;color:#fff8e7;font-weight:550;letter-spacing:.065em;
+  box-shadow:inset 0 1px 0 #ffdba648,0 2px 4px #64322220;
+}
+.envelope:active .open-label{transform:translateY(1px)}
+.receipt-tools{margin-top:1.15rem}
+.receipt-actions,.letter-actions{display:flex;align-items:stretch;gap:.68rem}
+.send-own,.keep-letter{gap:.4rem;padding-inline:.7rem;white-space:nowrap;letter-spacing:.02em}
+.send-own{flex:1;min-width:0;background:var(--pine);border-color:#254943}
+.send-own:hover{background:#204e49}
+.keep-letter{
+  display:flex;align-items:center;justify-content:center;min-height:2.8rem;
+  font-size:.94rem;border:1px solid #bda884;border-radius:5px;color:#694b32;background:#fffbf2;
+}
+.keep-letter:hover{background:#f4e7d2}
+.keep-letter svg,.send-own svg{width:1.15rem;height:1.15rem}
+.letter-foot{align-items:center;gap:.8rem;margin:1.1rem 0}
+.letter-foot:before,.letter-foot:after{content:"";height:1px;background:#b2956166;flex:1}
+.compose-guide{display:flex;align-items:center;gap:.58em;font-size:clamp(.88rem,1.12vw,1rem);white-space:nowrap}
+.compose-guide i{position:relative;height:1px;background:#b3935f;width:1.1em}
+.compose-guide i:after{
+  content:"";position:absolute;right:0;width:.34em;height:.34em;
+  border:solid #b3935f;border-width:1px 1px 0 0;transform:translateY(-42%) rotate(45deg)
+}
+.card-actions>*{min-width:0;padding-inline:.4rem;letter-spacing:.01em}
+
+@media(max-width:760px), (max-aspect-ratio:9/10){
+  /* One tap opens the letter, even while the interactive scene is still loading. */
+  #shell:not(.close-up) .gesture-area{touch-action:pan-y}
+  #shell:not(.close-up) #notice{order:-1}
+  #shell:not(.close-up)[data-screen=recipient]{
+    --mail-space:6rem;--display:clamp(13.5rem,min(98vw,100svh - 21rem),32rem)
+  }
+  #shell:not(.close-up) .layout[data-view=recipient]{gap:.65rem;padding-bottom:max(1rem,env(safe-area-inset-bottom))}
+  #shell:not(.close-up) #recipient:not([hidden]){display:contents}
+  #recipient:before,#recv-intro,#sender-line,#envelope .env-to,#envelope .env-rules,#envelope .open-label svg{display:none}
+  #recv-title{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+  #envelope{
+    order:-1;display:grid;grid-template-columns:4.05rem minmax(0,1fr) max-content;
+    align-items:center;gap:.82rem;position:relative;isolation:isolate;
+    margin:0 auto;width:100%;max-width:31rem;min-height:5.35rem;padding:.83rem 1rem;
+    border-radius:7px;background:linear-gradient(115deg,#fffdf6,#f8f0de 67%,#f0dec1);
+    box-shadow:0 2px 0 #bfab86,0 9px 24px #14080147;
+  }
+  #envelope:before{content:"";position:absolute;inset:5px;border-radius:4px;border:1px solid #b2935e66;pointer-events:none}
+  #envelope .env-face{
+    aspect-ratio:1.47;transform:rotate(-7deg);
+    box-shadow:0 4px 6px -3px #69402180,inset 0 0 8px #9f7f493b;
+  }
+  #envelope.opening .env-face{transform:translateY(-4px) rotate(-2deg)}
+  #envelope .wax{width:1.38rem;height:1.33rem}
+  #envelope .wax svg{width:.8rem;height:.8rem}
+  .mail-copy{display:grid;min-width:0;text-align:left;gap:.21rem}
+  .mail-copy>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #mail-to{color:var(--pine);font:600 1.14rem/1.4 var(--serif)}
+  #mail-from{font:.84rem/1.45 var(--sans);color:#735339}
+  #envelope .open-label{margin:0;min-height:2.75rem;padding:0 .8rem;font-size:.94rem;gap:.45rem;letter-spacing:.025em}
+  #envelope .open-label:after{content:"";width:.42em;height:.42em;border:solid #ffdda6;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+  .receipt-tools{margin:0 auto;width:100%;max-width:31rem}
+  .receipt-actions>*{box-shadow:0 5px 14px #20090148}
+  .receipt-actions .send-own{border-color:#c8ab77;background:linear-gradient(160deg,#234e47,#10332f);color:#fff3da}
+  .receipt-actions .send-own svg{color:#ffdda1}
+  .receipt-actions .keep-letter{background:#fff7e8}
+  #music-fix{margin-top:.24rem;color:#ffe9be;text-shadow:0 1px 4px #220f04}
+  #shell:not(.close-up)[data-screen=editor]{--display:clamp(13.5rem,min(85vw,39svh),26rem)}
+  #shell:not(.close-up) .layout[data-view=editor]{gap:.75rem}
+  #editor{padding-top:1.12rem}
+  #editor-title{font-size:2.35rem}
+  .compose-guide{margin:.28rem 0 .82rem}
+  .letter h2{margin:.98rem 0 .6rem;font-size:1.42rem}
+  .letter-body,.letter-sign{font-size:1rem;line-height:1.85}
+  .letter-sign{margin-top:.74rem}
+  .letter-foot{margin:.85rem 0}
+}
+@media(max-width:385px){
+  #envelope{grid-template-columns:3.5rem minmax(0,1fr) max-content;gap:.67rem;padding-inline:.86rem}
+  #envelope .open-label{padding:0 .67rem;font-size:.9rem}
+  #mail-to{font-size:1.05rem}
+  .letter-actions,.receipt-actions{gap:.48rem}
+  .send-own,.keep-letter{font-size:.91rem;gap:.29rem;padding-inline:.58rem}
+  .card-actions>*{font-size:.89rem;gap:.24rem}
+  .compose-guide{gap:.45em;font-size:.85rem}
+}
+@media(max-width:350px){
+  #envelope{grid-template-columns:2.9rem minmax(0,1fr) max-content;gap:.52rem}
+  #envelope .open-label:after,.letter-actions .keep-letter svg,.card-actions svg{display:none}
+  #mail-to{font-size:1rem}
+  #mail-from{font-size:.79rem}
+  #envelope .wax{width:1.16rem;height:1.15rem}
+  .letter{padding-inline:1rem}
+}

@@ -49,6 +49,7 @@ async function visit(url,{storage=new Map(),state=null,native=false,loading=fals
 test('the recipient can read immediately and start an independent card even while the globe loads',async()=>{
   const {el,compose,edit}=await visit(home+'?v=6#example',{loading:true});
   assert.equal(el('shell').dataset.screen,'recipient');
+  assert.equal(el('shell').dataset.composeFirst,undefined);
   assert.match(el('mail-from').textContent,/惦记/);
   el('envelope').click();
   assert.equal(el('letter-dialog').open,true);
@@ -65,7 +66,7 @@ test('new cards ignore previous photos and messages, keep their own draft on rel
   const {el,history,compose,edit}=await visit(url,{storage});
   assert.equal(el('message').value,'');
   assert.equal(el('to').value,'');
-  assert.equal(el('editor').framed,true);
+  assert.equal(el('shell').dataset.composeFirst,'true');
   el('message').value='平安喜乐';
   el('message').input();
   el('preview').click();

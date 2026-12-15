@@ -183,6 +183,11 @@
     frameEditor();
   }
   function frameEditor(){
+    if(writing){
+      get('shell').dataset.composeFirst='true';
+      window.scrollTo({top:0,behavior:'instant'});
+      return;
+    }
     if(matchMedia('(max-width:760px), (max-aspect-ratio:9/10)').matches){
       requestAnimationFrame(()=>{
         if(state.mode==='editor')get('editor').scrollIntoView({behavior:'instant',block:'center'});

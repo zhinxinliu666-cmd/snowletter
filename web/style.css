@@ -256,7 +256,9 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 .rescue-row{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
 .rescue-row button{min-height:2.7rem;font-size:.9rem}
 #ready .card-actions:has(#copy-image:not([hidden])) #save-invitation{background:#fffcf4;color:var(--wine);border-color:#974f41}
-#poster-dialog #poster-info:empty{margin:0;height:.5rem}
+#poster-dialog #poster-info:empty{display:none}
+.poster-actions{display:flex;gap:.55rem}
+.poster-actions>*{flex:1;min-width:0;padding-inline:.25rem;white-space:nowrap}
 #poster-dialog #copy-poster{background:var(--pine);border-color:var(--pine)}
 #poster-dialog #poster-info{color:var(--pine)}
 #make-light{margin:0 auto;display:block;font-size:.85rem;min-height:2.4rem}
@@ -342,7 +344,7 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
   #mail-from{font:.84rem/1.45 var(--sans);color:#735339}
   #envelope .open-label{margin:0;min-height:2.75rem;padding:0 .8rem;font-size:.94rem;gap:.45rem;letter-spacing:.025em}
   #envelope .open-label:after{content:"";width:.42em;height:.42em;border:solid #ffdda6;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
-  .receipt-tools{margin:0 auto;width:100%;max-width:31rem}
+  .receipt-tools{order:1;margin:0 auto;width:100%;max-width:31rem}
   .receipt-actions>*{box-shadow:0 5px 14px #20090148}
   .receipt-actions .send-own{border-color:#c8ab77;background:linear-gradient(160deg,#234e47,#10332f);color:#fff3da}
   .receipt-actions .send-own svg{color:#ffdda1}
@@ -350,6 +352,9 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
   #music-fix{margin-top:.24rem;color:#ffe9be;text-shadow:0 1px 4px #220f04}
   #shell:not(.close-up)[data-screen=editor]{--display:clamp(13.5rem,min(85vw,39svh),26rem)}
   #shell:not(.close-up) .layout[data-view=editor]{gap:.75rem}
+  /* New letters start directly under the masthead, without a partial row of globe controls. */
+  #shell[data-compose-first] #editor{order:-1}
+  #shell[data-compose-first][data-screen=editor]:not(.close-up) #room-view{height:100%}
   #editor{padding-top:1.12rem}
   #editor-title{font-size:2.35rem}
   .compose-guide{margin:.28rem 0 .82rem}
@@ -357,6 +362,16 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
   .letter-body,.letter-sign{font-size:1rem;line-height:1.85}
   .letter-sign{margin-top:.74rem}
   .letter-foot{margin:.85rem 0}
+  #poster-dialog{max-height:95svh}
+  .poster-sheet{padding:.75rem .9rem .88rem}
+  .poster-sheet .dialog-top{padding-bottom:.5rem}
+  .poster-sheet h2{font-size:1.35rem}
+  .poster-sheet p{font-size:.85rem;margin:.48rem 0}
+  .poster-sheet>img{
+    width:auto;max-width:100%;max-height:min(57svh,max(13rem,95svh - 13rem));
+    margin:.25rem auto .72rem;-webkit-touch-callout:default;box-shadow:0 3px 9px #37221530
+  }
+  .poster-actions .primary{font-size:.9rem;letter-spacing:.01em}
 }
 @media(max-width:385px){
   #envelope{grid-template-columns:3.5rem minmax(0,1fr) max-content;gap:.67rem;padding-inline:.86rem}

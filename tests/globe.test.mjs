@@ -70,3 +70,12 @@ test('the progressive mesh yields to input and still produces all 72,504 vertice
   assert.equal(mesh.length,725040);
   assert.ok(mesh.every(Number.isFinite));
 });
+
+test('phone-scale rendering keeps the fast first frame and respects buffer limits',()=>{
+  const scale=vm.runInNewContext(readFileSync(new URL('../web/experience.js',import.meta.url),'utf8')+'\nSLDisplayScale');
+  assert.equal(scale(3,390,false,false,true),2.45);
+  assert.equal(scale(3,390,false,true,true),3);
+  assert.equal(scale(3,470,true,true,true),3.5);
+  assert.ok(scale(4,920,true,true,true)*920<=1720);
+  assert.ok(scale(4,920,true,true,false)*920<=1480);
+});

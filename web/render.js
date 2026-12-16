@@ -132,10 +132,12 @@ function SLPhotoSize(image){
   const iw=Math.min(1.74,1.51*aspect),ih=iw/aspect;
   return {iw,ih,w:iw+.133,h:ih+.164};
 }
-function SLFilmTexture(img){
+function SLFilmTexture(img,mip=false){
   const {iw,ih,w,h}=SLPhotoSize(img),px=680;
-  const canvas=document.createElement('canvas');canvas.width=Math.round(w*px);canvas.height=Math.round(h*px);
-  const c=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  const canvas=document.createElement('canvas'),W=Math.round(w*px),H=Math.round(h*px);
+  canvas.width=mip?1024:W;canvas.height=mip?1024:H;
+  const c=canvas.getContext('2d');
+  if(mip)c.scale(canvas.width/W,canvas.height/H);
   const edge=c.createLinearGradient(0,0,W,H);
   edge.addColorStop(0,'#ffdfa1');edge.addColorStop(.2,'#d0aa63');edge.addColorStop(.53,'#8b683f');edge.addColorStop(.78,'#f6da99');edge.addColorStop(1,'#b18f59');
   c.fillStyle=edge;c.fillRect(0,0,W,H);c.fillStyle='#272b23';c.fillRect(3,3,W-6,H-6);
@@ -278,7 +280,12 @@ class SLGlass {
     const previous=textures[key];textures[key]=SLTexture(gl,image);gl.deleteTexture(previous);
   }
   setPhoto(img){const gl=this.gl;if(this.photoTex)gl.deleteTexture(this.photoTex);if(this.filmBuf)gl.deleteBuffer(this.filmBuf);
-    this.photoTex=SLTexture(gl,SLFilmTexture(img));const {w,h}=SLPhotoSize(img),v=SLPlate(w,h);this.filmBuf=SLBuffer(gl,v);this.filmCount=v.length/5;
+    // The WebGL 1 film needs power-of-two dimensions for filtered minification.
+    const surface=SLFilmTexture(img,true);
+    this.photoTex=SLTexture(gl,surface);surface.width=surface.height=1;
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    const {w,h}=SLPhotoSize(img),v=SLPlate(w,h);this.filmBuf=SLBuffer(gl,v);this.filmCount=v.length/5;
     if(this.postBuffer)gl.deleteBuffer(this.postBuffer);const posts=SLHolders(w,h);this.postBuffer=SLBuffer(gl,posts);this.postCount=posts.length/10;
   }
   setName(name){const gl=this.gl;if(this.brassTex)gl.deleteTexture(this.brassTex);this.brassTex=SLTexture(gl,SLPlaque(name));}

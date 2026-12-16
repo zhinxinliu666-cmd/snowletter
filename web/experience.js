@@ -1,3 +1,10 @@
+// Keep the lightweight first paint. Once interactive, match a 3x phone display
+// and reserve extra pixels for close-ups without reallocating during every pinch.
+function SLDisplayScale(dpr,width,near,painted,gpu){
+  const native=Math.max(1,dpr||1);
+  const density=painted?Math.max(1.5,native)*(near?1.18:1):native;
+  return Math.min(density,painted?(near?3.5:3):2.45,(gpu?1720:1480)/Math.max(1,width));
+}
 class SnowExperience {
   static async start(container,sound){
     const keys=['stage','portrait','env','base','objects','chalet','train','sample','glass'];
@@ -232,8 +239,8 @@ class SnowExperience {
     const wobble=reduced?0:.081*Math.exp(-this.shakeClock*2.0)*Math.sin(this.shakeClock*22);
     const s={yaw:this.yaw+(reduced?0:Math.sin(this.time*.25)*.071+view.lookX*.13),pitch:this.pitch-view.lookY*.048,wobble,lift:Math.abs(wobble)*.54,
       view,snow:this.snow,time:this.time,train:this.train,flip:this.magic.flip};
-    const display=this.container.getBoundingClientRect(),limit=this.container.dataset.renderer==='webgl'?1720:1480;
-    const scale=Math.min((devicePixelRatio||1)*Math.max(1,this.targetZoom),2.45,limit/Math.max(1,display.width,display.height));
+    const display=this.container.getBoundingClientRect();
+    const scale=SLDisplayScale(devicePixelRatio,Math.max(display.width,display.height),this.near||this.targetZoom>1.06,this.painted,this.container.dataset.renderer==='webgl');
     const width=Math.max(2,Math.round(display.width*scale)),height=Math.max(2,Math.round(display.height*scale));
     if(this.canvas.width!==width||this.canvas.height!==height){this.canvas.width=width;this.canvas.height=height;}
     try{this.renderer.render(width,height,s);}catch(e){if(this.container.dataset.renderer==='webgl'){this.paper();return;}throw e;}

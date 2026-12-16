@@ -196,3 +196,17 @@ test('small canvas fallback works and local export never posts the letter',async
   assert.equal(el('invitation').hidden,false);
   assert.equal(network,0);
 });
+
+test('a recipient can inspect and zoom a photo before the globe is ready, without publishing',async()=>{
+  const {el}=await visit(home+'#example',{loading:true});
+  assert.equal(el('look-photo').hidden,false);
+  el('look-photo').click();
+  assert.equal(el('poster-dialog').open,true);
+  assert.equal(el('poster-image').src,el('sample-data').src);
+  assert.equal(el('image-window').dataset.zoom,'out');
+  el('magnify').click();
+  assert.equal(el('image-window').dataset.zoom,'in');
+  el('poster-image').click();
+  assert.equal(el('image-window').dataset.zoom,'out');
+  assert.ok(!el('ready').open);
+});

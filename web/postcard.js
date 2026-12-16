@@ -5,7 +5,17 @@ function SLDrawQR(canvas,text,cell,fit=0){
   const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#0b2226';
   for(let row=0;row<n;row++)for(let col=0;col<n;col++)if(qr.isDark(row,col))ctx.fillRect((col+margin)*cell,(row+margin)*cell,cell,cell);
 }
-function SLPostcards(gift,url,scene){
+// Lay out in design coordinates, stamp each QR at integer output pixels.
+function SLStampQR(c,url,scale,x,y,fit){
+  const qr=document.createElement('canvas');
+  c.save();
+  try{
+    SLDrawQR(qr,url,1,2*Math.floor(fit*scale/2));
+    c.setTransform(1,0,0,1,0,0);c.imageSmoothingEnabled=false;
+    c.drawImage(qr,Math.round(x*scale-qr.width/2),Math.round(y*scale-qr.height/2));
+  }finally{c.restore();qr.width=qr.height=0;}
+}
+function SLPostcards(gift,url,scene,scale=1.5){
   const serif='"Postal Song","Songti SC","Noto Serif CJK SC",serif',sans='-apple-system,"PingFang SC",sans-serif';
   const probe=document.createElement('canvas').getContext('2d'),bodyFont='34px '+serif;probe.font=bodyFont;
   const lines=[];const segments=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
@@ -14,9 +24,10 @@ function SLPostcards(gift,url,scene){
     for(const ch of characters){const cw=probe.measureText(ch).width;if(line && width+cw>908){lines.push(line);line='';width=0;}line+=ch;width+=cw;}lines.push(line);
   }
   const pages=[lines.splice(0,6)];while(lines.length)pages.push(lines.splice(0,18));
-  const px=1080;
+  probe.canvas.width=probe.canvas.height=0;
   const make=(index)=>{
-    const out=document.createElement('canvas');out.width=px;out.height=1440;const c=out.getContext('2d');
+    const out=document.createElement('canvas');out.width=1080*scale;out.height=1440*scale;
+    const c=out.getContext('2d',{alpha:false});c.scale(scale,scale);c.imageSmoothingQuality='high';
     c.fillStyle='#f8f3e7';c.fillRect(0,0,1080,1440);
     c.fillStyle='#193b39';c.fillRect(0,0,1080,130);c.font='italic 73px "Postal Italic",Georgia,serif';c.fillStyle='#f7ecd3';c.fillText('Snowletter',66,91);
     c.fillStyle='#decaa1';c.font='27px '+serif;c.textAlign='right';c.fillText('冬日邮局',1010,84);c.textAlign='left';
@@ -28,11 +39,11 @@ function SLPostcards(gift,url,scene){
     c.fillStyle='#393a30';c.font=bodyFont;y+=66;
     for(const line of pages[index]){c.fillText(line,78,y);y+=49;}
     c.strokeStyle='#bead8b';c.lineWidth=2;c.beginPath();c.moveTo(76,1287);c.lineTo(1004,1287);c.stroke();
-    if(url){const qr=document.createElement('canvas');SLDrawQR(qr,url,3);c.drawImage(qr,68,Math.floor(1364-qr.height/2));c.fillStyle='#506257';c.font='25px '+sans;c.fillText('扫码转动水晶球',80+qr.width,1375);}
+    if(url){SLStampQR(c,url,scale,144,1356,144);c.fillStyle='#506257';c.font='25px '+sans;c.fillText('扫码转动水晶球',233,1375);}
     c.textAlign='right';c.fillStyle='#7c4639';c.font='32px '+serif;
     if(index===pages.length-1)c.fillText(gift.from?'—— '+gift.from:'圣诞快乐',1002,1366,545);
     if(pages.length>1){c.font='22px '+sans;c.fillText((index+1)+' / '+pages.length,1002,1404);}c.textAlign='left';
-    return out.toDataURL('image/png');
+    return out;
   };
   return {count:pages.length,page:make};
 }
@@ -43,10 +54,10 @@ function SLFitsNote(gift){
 }
 // The QR invitation keeps the words sealed. Without a URL print the note in full.
 // Only the destination URL is encoded. Never shrink or decorate individual QR modules.
-function SLInvitation(gift,url,globe,room){
-  const tall=url.length>340;
-  const card=document.createElement('canvas');card.width=1200;card.height=tall?2134:1600;
-  const c=card.getContext('2d',{alpha:false});
+function SLInvitation(gift,url,globe,room,scale=1.5){
+  const tall=url.length>340,height=tall?2134:1600;
+  const card=document.createElement('canvas');card.width=1200*scale;card.height=height*scale;
+  const c=card.getContext('2d',{alpha:false});c.scale(scale,scale);
   const serif='"Postal Song","Songti SC","Noto Serif CJK SC",serif';
   const script='"Postal Italic",Georgia,serif';
   const sans='-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
@@ -91,7 +102,7 @@ function SLInvitation(gift,url,globe,room){
     c.arc(x,y,.68+rng()**3*4,0,Math.PI*2);c.fill();
   }
   c.drawImage(globe,100,128,1000,1000);
-  c.shadowColor='#041127';c.shadowBlur=15;c.shadowOffsetY=3;
+  c.shadowColor='#041127';c.shadowBlur=15*scale;c.shadowOffsetY=3*scale;
   text('Merry Christmas',600,133,888,'italic 114px '+script,'#ffebbf','center');
   c.shadowBlur=0;c.shadowOffsetY=0;
   for(const sign of [-1,1]){
@@ -101,13 +112,13 @@ function SLInvitation(gift,url,globe,room){
 
   const paper=c.createLinearGradient(75,1100,1065,1660);
   paper.addColorStop(0,'#fff9e9');paper.addColorStop(.7,'#f6ecda');paper.addColorStop(1,'#f1e2c9');
-  c.fillStyle=paper;c.fillRect(0,1108,1200,card.height-1108);
+  c.fillStyle=paper;c.fillRect(0,1108,1200,height-1108);
   for(let i=0;i<14500;i++){
     c.fillStyle=i%2?'#6e571710':'#ffffff42';
-    c.fillRect(Math.floor(rng()*1200),1108+Math.floor(rng()*(card.height-1108)),1+rng()*2,1+rng());
+    c.fillRect(Math.floor(rng()*1200),1108+Math.floor(rng()*(height-1108)),1+rng()*2,1+rng());
   }
-  border(24,24,1152,card.height-48,'#dabc80b8',2);
-  border(31,31,1138,card.height-62,'#dabc8060',1);
+  border(24,24,1152,height-48,'#dabc80b8',2);
+  border(31,31,1138,height-62,'#dabc8060',1);
   line(0,1108,1200,1108,'#d0a968',5);
   const gold='#aa8149',wine='#883d32',green='#183738';
   if(!url){
@@ -132,14 +143,13 @@ function SLInvitation(gift,url,globe,room){
     return card;
   }
   if(tall){
-    const qr=document.createElement('canvas');SLDrawQR(qr,url,1,800);
     const [name,size]=fit(gift.to||'亲爱的你',550,56,serif);
     const [from,fsize]=fit(gift.from||'冬日邮局',382,41,serif);
     text(name,80,1201,550,size+'px '+serif,green);
     text('—  '+from,1120,1201,440,fsize+'px '+serif,wine,'right');
     c.fillStyle='white';c.fillRect(198,1234,804,804);
-    border(195,1231,810,810,'#ad8645',2);c.imageSmoothingEnabled=false;
-    c.drawImage(qr,Math.round(600-qr.width/2),Math.round(1636-qr.height/2));
+    border(195,1231,810,810,'#ad8645',2);
+    SLStampQR(c,url,scale,600,1636,800);
     text('长按识别，拆开这封信。',600,2088,830,'36px '+serif,green,'center');
     star(355,2074,10,gold);star(845,2074,10,gold);
     return card;
@@ -154,12 +164,8 @@ function SLInvitation(gift,url,globe,room){
   line(215,1480,215,1517,'#b79b71',2);
   text(from,242,1510,469,fromSize+'px '+serif,wine);
 
-  const qr=document.createElement('canvas');
-  SLDrawQR(qr,url,1,450);
-  const qx=Math.round(919-qr.width/2),qy=Math.round(1342-qr.height/2);
   c.fillStyle='white';c.fillRect(694,1117,450,450);
   border(692,1115,454,454,'#ad8645',2);
-  c.imageSmoothingEnabled=false;
-  c.drawImage(qr,qx,qy);
+  SLStampQR(c,url,scale,919,1342,450);
   return card;
 }

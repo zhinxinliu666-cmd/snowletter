@@ -29,8 +29,8 @@
   const example={v:1,to:'亲爱的你',from:'一个惦记你的人',photo:get('sample-data').src,
     letter:'山里的雪停了，屋子里还亮着灯。我在窗边留了个位置，等你来喝一杯热巧克力。\n\n等我们见面的时候，一起去看雪吧。\n\n圣诞快乐。'};
   const enclosed=get('enclosed').textContent;
-  const state={choice:null,photo:null,image:null,mode:'load',showing:null,revision:0,ticket:null,url:'',lastGift:null,send:false,photoJob:0,photoBusy:false};
-  let posterSet=null,posterPage=0,sharedCard=null;
+  const state={choice:null,photo:null,image:null,mode:'load',showing:null,revision:0,ticket:null,url:'',lastGift:null,photoJob:0,photoBusy:false};
+  let sharedCard=null;
   function makeTicket(){try{return base64u(crypto.getRandomValues(new Uint8Array(24)));}catch{return null;}}
   function remember(){
     try{sessionStorage.setItem(draftKey,JSON.stringify({choice:state.choice,photo:state.choice==='upload'?state.photo:null,to:get('to').value,from:get('from').value,letter:get('message').value,ticket:state.ticket,url:state.url}));}catch{}
@@ -82,7 +82,7 @@
   function feedback(text=''){get('form-status').textContent=text;}
   function dirty(){
     state.revision++;state.ticket=null;state.url='';state.lastGift=null;
-    forgetCard();get('gift-url').value='';get('copy-status').textContent='';get('recovery').hidden=true;
+    forgetCard();get('gift-url').value='';get('copy-status').textContent='';
     get('generate').querySelector('span').textContent='生成贺卡并分享';feedback();count();remember();
   }
   function readDraft(check=true){
@@ -135,36 +135,39 @@
   }
   function pickSample(){
     dirty();state.photoJob++;state.photoBusy=false;state.choice='example';state.photo=example.photo;
-    const job=state.photoJob;SLMedia.load('sample').then(async img=>{
+    warmArtwork();const job=state.photoJob;SLMedia.load('sample').then(async img=>{
       if(job!==state.photoJob)return;state.image=img;const r=await baseRenderer;if(r && job===state.photoJob && state.mode==='editor')r.setPhoto(img);
     });showThumb(example.photo,'已放入示例照片','点击更换为自己的照片');get('use-sample').hidden=true;get('stage-label').textContent='示例照片';remember();
   }
   async function compress(file){
     if(file.size>48*1024*1024)throw Error('这张照片太大了，请选择小于 48 MB 的图片。');
-    const src=URL.createObjectURL(file);
+    const src=URL.createObjectURL(file),canvas=document.createElement('canvas');
     try{
-      const img=await SLImage(src),canvas=document.createElement('canvas');
+      const img=await within(SLImage(src),12000);
       let size=1920;
       while(size>=360){
         const factor=Math.min(1,size/Math.max(img.naturalWidth,img.naturalHeight));
         canvas.width=Math.max(1,Math.round(img.naturalWidth*factor));canvas.height=Math.max(1,Math.round(img.naturalHeight*factor));
         const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#fff9ee';ctx.fillRect(0,0,canvas.width,canvas.height);
         ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,canvas.width,canvas.height);
-        for(const q of [.93,.87,.78]){const photo=canvas.toDataURL('image/jpeg',q);if(photo.length<(pages?770000:1400000) && photo.startsWith('data:image/jpeg;'))return photo;}
+        for(const q of [.94,.87,.8]){
+          const blob=await encode(canvas,q);
+          if(blob.type==='image/jpeg'&&blob.size<(pages?577000:1049000))return await dataFromBlob(blob);
+        }
         size=Math.floor(size*.78);
       }
       throw Error('这张照片处理失败，可以换一张 JPG 试试。');
-    }finally{URL.revokeObjectURL(src);}
+    }finally{release(canvas);URL.revokeObjectURL(src);}
   }
   async function upload(file){
     if(!file)return;
-    const job=++state.photoJob;state.photoBusy=true;dirty();feedback('正在把照片放进水晶球……');
+    const job=++state.photoJob;state.photoBusy=true;dirty();warmArtwork();feedback('正在把照片放进水晶球……');
     try{
-      const photo=await compress(file),img=await SLImage(photo);if(job!==state.photoJob)return;
+      const photo=await compress(file),img=await within(SLImage(photo),3000);if(job!==state.photoJob)return;
       state.choice='upload';state.photo=photo;state.image=img;showThumb(photo,'照片已放好','点击更换照片');get('use-sample').hidden=true;
       get('stage-label').textContent='你的照片';feedback();remember();
-      const r=await baseRenderer;if(r && job===state.photoJob && state.mode==='editor')r.setPhoto(img);
-    }catch(e){if(job===state.photoJob)feedback(e.message.includes('解码')?'没有读出这张照片，请试 JPG、PNG 或 WebP。':e.message);}
+      baseRenderer.then(r=>{if(r && job===state.photoJob && state.mode==='editor')r.setPhoto(img);});
+    }catch(e){if(job===state.photoJob)feedback(/解码|timeout|encode|read/.test(e.message)?'没有读出这张照片，请试 JPG、PNG 或 WebP。':e.message);}
     finally{if(job===state.photoJob)state.photoBusy=false;get('photo-file').value='';}
   }
   get('choose-photo').addEventListener('click',()=>get('photo-file').click());
@@ -221,255 +224,316 @@
     feedback('礼物文件已生成，用浏览器打开就能转动水晶球、读信。');
   }
   get('save-file').addEventListener('click',()=>{const item=readDraft();if(item)saveGift(item);});
-  async function request(path,options={},deadline=24000){
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),deadline);
-    try{return await fetch(origin+path,{...options,credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});}
-    finally{clearTimeout(timer);}
+  // Every deadline also covers stalled promise implementations in in-app browsers.
+  function within(task,ms,expire){
+    let timer;
+    const limit=new Promise((_,reject)=>{timer=setTimeout(()=>{
+      expire?.();reject(Object.assign(Error('timeout'),{name:'AbortError'}));
+    },ms);});
+    return Promise.race([task,limit]).finally(()=>clearTimeout(timer));
   }
-  // Prepare the actual image file before a second, deliberate tap. Waiting for
-  // rendering inside navigator.share would cost the user gesture in mobile browsers.
+  async function request(path,options={},deadline=9000){
+    const ctrl=new AbortController();
+    return within((async()=>{
+      const res=await fetch(origin+path,{...options,credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});
+      if(!res.ok)throw Object.assign(Error('http'),{code:res.status});
+      return options.method==='POST'?res.json():res.arrayBuffer();
+    })(),deadline,()=>ctrl.abort());
+  }
+  const mobile=matchMedia('(pointer: coarse), (max-width:760px)').matches;
+  const ready=get('ready'),display=get('invitation'),progress=get('preparing-card'),save=get('save-invitation');
+  const smallScreenSave=get('poster-dialog');
+  const release=c=>{if(c)c.width=c.height=1;};
   function forgetCard(){
-    if(sharedCard?.objectURL)URL.revokeObjectURL(sharedCard.objectURL);
+    if(!sharedCard)return;
+    clearTimeout(sharedCard.timer);
+    if(sharedCard.objectURL)URL.revokeObjectURL(sharedCard.objectURL);
+    release(sharedCard.scene);
     sharedCard=null;
   }
-  function shareImageFile(data){
-    if(typeof File!=='function')return null;
+  function encode(canvas,quality){
+    return within(new Promise((resolve,reject)=>{
+      canvas.toBlob(blob=>blob?.size?resolve(blob):reject(Error('encode')),'image/jpeg',quality);
+    }),3200);
+  }
+  function dataFromBlob(blob){
+    return within(new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('read'));
+      reader.readAsDataURL(blob);
+    }),2500);
+  }
+  function fileFor(blob,name){
     try{
-      const bytes=atob(data.slice(data.indexOf(',')+1)),out=new Uint8Array(bytes.length);
-      for(let i=0;i<out.length;i++)out[i]=bytes.charCodeAt(i);
-      const file=new File([out],'Snowletter.jpg',{type:'image/jpeg'});
-      return file;
-    }catch{return null;}
+      const file=new File([blob],name,{type:blob.type});
+      if(typeof navigator.share==='function'&&navigator.canShare?.({files:[file]}))return file;
+    }catch{}
+    return null;
   }
   function canCopyImage(){try{return typeof ClipboardItem==='function' && !!navigator.clipboard?.write;}catch{return false;}}
   async function copyPicture(image,notice){
+    const c=document.createElement('canvas');
     try{
-      if(!canCopyImage()||!image.complete||!image.naturalWidth)throw Error('not ready');
-      const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
-      c.getContext('2d').drawImage(image,0,0);
-      const png=new Promise((resolve,reject)=>c.toBlob(file=>file?resolve(file):reject(Error('png')),'image/png'));
+      if(!canCopyImage()||!image.complete||!image.naturalWidth)throw Error();
+      c.width=image.naturalWidth;c.height=image.naturalHeight;c.getContext('2d').drawImage(image,0,0);
+      const png=new Promise((resolve,reject)=>c.toBlob(file=>file?resolve(file):reject(Error()),'image/png'));
       await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
-      notice.textContent='图片已复制。打开微信聊天框，粘贴后发送。';
-    }catch{
-      notice.textContent='浏览器未能复制。请右键复制图片，或在手机上长按图片保存。';
-    }
+      notice.textContent='图片已复制。可以粘贴到聊天框发送。';
+    }catch{notice.textContent='未能复制，请长按上方图片保存。';}
+    finally{release(c);}
   }
-  get('copy-image').addEventListener('click',()=>copyPicture(get('invitation'),get('copy-status')));
+  get('copy-image').addEventListener('click',()=>copyPicture(display,get('copy-status')));
   get('copy-poster').addEventListener('click',()=>copyPicture(get('poster-image'),get('poster-info')));
-  function shareOptions(gift,url,rememberDraft=false){
-    if(rememberDraft){state.url=url;state.lastGift=gift;}
-    get('gift-url').value=url;get('open-result').href=url;
-    get('copy-status').textContent='';get('recovery').hidden=true;get('gift-url').hidden=true;
-    const display=get('invitation'),link=get('save-invitation'),system=get('system-share');
-    const progress=get('preparing-card'),preview=display.parentElement;
-    const ready=get('ready'),isExample=gift===example;
-    const embedded=pages && url.startsWith(home+'#p.'),previewPhoto=embedded && gift.photo!==example.photo;
-    get('make-light').hidden=!(pages && url.startsWith(home+'#g.'));
-    get('share-title').textContent=isExample?'示例贺卡':previewPhoto?'分享给朋友 · 预览版':'分享给朋友';
-    const cached=sharedCard?.url===url && sharedCard.data;
-    if(!cached)forgetCard();
-    const card=cached?sharedCard:{gift,url,file:null,data:null};sharedCard=card;
-    function paint(){
-      if(sharedCard!==card)return;
-      progress.hidden=true;preview.setAttribute('aria-busy','false');
-      display.src=card.data;link.href=card.objectURL||card.data;
-      display.hidden=link.hidden=false;
-      system.hidden=!card.canShare;
-      get('copy-image').hidden=!!card.canShare||!canCopyImage();
-      const mobile=matchMedia('(pointer: coarse), (max-width:760px)').matches;
-      const send=card.canShare?'点「分享给朋友」发送贺卡图片。':mobile?'长按上图保存，再用微信发送原图。':
-        canCopyImage()?'复制图片，粘贴到聊天框发送。':'保存图片，再发给朋友。';
-      get('card-guide').textContent=(card.qrOnly?'已生成备用二维码。':'')+send+'朋友长按识别二维码即可拆信。'+(previewPhoto?'照片已压缩，正文完整。':'');
+  // Present the actual image, free of overlays. File sharing must start inside a tap.
+  let viewerFile=null;
+  function fullImage(photo=false){
+    const card=sharedCard;
+    if(!card||(!photo&&!card.blob))return;
+    const img=get('poster-image'),link=get('download-poster');
+    const bundled=photo&&card.gift.photo===example.photo;
+    const src=photo?(bundled?get('sample-data').dataset.full||example.photo:card.gift.photo):card.objectURL;
+    viewerFile=card.file;
+    if(photo)viewerFile=null;
+    if(photo&&src.startsWith('data:image/')){
+      const [type,body]=src.split(','),mime=type.slice(5,-7);
+      viewerFile=fileFor(new Blob([unbase(body)],{type:mime}),'Snowletter.'+(mime==='image/webp'?'webp':'jpg'));
     }
-    if(cached)paint();
-    else{
-      preview.setAttribute('aria-busy','true');progress.hidden=false;progress.textContent='正在装进水晶球…';
-      display.hidden=link.hidden=system.hidden=get('copy-image').hidden=true;display.removeAttribute('src');link.removeAttribute('href');
-      get('card-guide').textContent='正在绘制专属贺卡…';
-    }
-    openDialog(ready);ready.scrollTop=0;
-    if(cached)return;
-    const build=async()=>{
-      let data;
-      try{
-        const [scene,img]=await Promise.all([baseRenderer,SLImage(gift.photo),document.fonts?.ready]);
-        if(sharedCard!==card)return;
-        if(!scene)throw Error('scene');
-        await SLMedia.artwork(scene,true,gift.photo===example.photo);
-        if(sharedCard!==card)return;
-        const globe=scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to,true);
-        const art=SLInvitation(gift,url,globe,scene.assets.portrait);
-        data=art.toDataURL('image/jpeg',.965);
-        if(!data.startsWith('data:image/jpeg;base64,'))throw Error('export');
-      }catch{
-        // Still give the sender a scannable destination if the large canvas fails.
-        const qr=document.createElement('canvas');SLDrawQR(qr,url,14);
-        data=qr.toDataURL('image/jpeg',1);
-        if(!data.startsWith('data:image/jpeg;base64,'))throw Error('qr');
-        card.qrOnly=true;
-      }
-      if(sharedCard!==card)return;
-      card.data=data;card.file=shareImageFile(data);
-      if(card.file){
-        try{card.objectURL=URL.createObjectURL(card.file);}catch{}
-        try{card.canShare=typeof navigator.share==='function'&&navigator.canShare({files:[card.file]});}catch{}
-      }
-      paint();
+    img.onerror=()=>{
+      img.onerror=null;
+      if(bundled)img.src=link.href=example.photo;
+      else if(!photo)img.src=card.objectURL;
     };
-    build().catch(()=>{
-      if(sharedCard!==card)return;
-      sharedCard.data=null;preview.setAttribute('aria-busy','false');
-      progress.textContent='图片生成失败，信已经封好了。';
-      get('card-guide').textContent='可以先复制链接，也可以关闭后再试一次。';
-      get('gift-url').hidden=false;
-    });
+    img.src=src;link.href=src;link.download=photo?(src.startsWith('data:image/webp')?'照片.webp':'照片.jpg'):save.download;
+    get('poster-title').textContent=photo?'单独保存照片':'保存高清图';
+    get('native-save').hidden=!viewerFile;
+    get('copy-poster').hidden=!!viewerFile||!canCopyImage();
+    get('poster-info').textContent='';
+    const size=!photo?card.width+' × '+card.height+' · ':'';
+    get('save-guide').textContent=size+(viewerFile?'长按图片保存，或点「系统分享」选择存储图像。':'长按图片保存。微信里若没有保存选项，请用系统浏览器打开。');
+    openDialog(smallScreenSave);smallScreenSave.scrollTop=0;
+    if(!photo&&mobile)dataFromBlob(card.blob).then(data=>{
+      if(img.src===src&&smallScreenSave.hasAttribute('open'))img.src=data;
+    }).catch(()=>{});
   }
+  async function shareFile(file,viewer){
+    if(!file)return;
+    try{await navigator.share({files:[file]});}
+    catch(err){
+      if(err.name==='AbortError')return;
+      if(!viewer)fullImage();
+      get('poster-info').textContent='这里无法调起分享，请长按图片或下载。';
+    }
+  }
+  get('system-share').addEventListener('click',()=>shareFile(sharedCard?.file,false));
+  get('native-save').addEventListener('click',()=>shareFile(viewerFile,true));
+  get('view-photo').addEventListener('click',()=>fullImage(true));
+  display.addEventListener('click',()=>fullImage());
+  save.addEventListener('click',event=>{if(mobile){event.preventDefault();fullImage();}});
+  get('close-poster').addEventListener('click',()=>closeDialog(smallScreenSave));
+  smallScreenSave.addEventListener('close',()=>{viewerFile=null;get('poster-image').removeAttribute('src');});
+  // Start detail requests while composing. The local picture never needs network or WebGL.
+  function warmArtwork(){
+    baseRenderer.then(scene=>scene&&SLMedia.artwork(scene,true,state.choice==='example')).catch(()=>{});
+  }
+  async function resources(gift,short){
+    const sample=gift.photo===example.photo;
+    const photo=sample?SLMedia.load('sample'):state.photo===gift.photo&&state.image?state.image:SLImage(gift.photo);
+    const [img,live]=await Promise.all([within(Promise.resolve(photo),2200),within(baseRenderer,350).catch(()=>null)]);
+    const scene=live||{assets:Object.fromEntries(['base','objects','chalet','train','sample','glass','stage','portrait'].map(k=>[k,get(k+'-data')])),still:SnowExperience.prototype.still};
+    const detail=live&&SLMedia.artwork(scene,short,sample);
+    if(detail)await within(detail,420).catch(()=>{});
+    return {scene,detail,img:sample?scene.assets.sample||img:img};
+  }
+  function controls(card){
+    const qr=card.mode==='qr',has=!!card.url,linked=qr&&has;
+    get('formats').hidden=card.noteOnly;
+    get('pick-qr').textContent=card.pending?'二维码生成中…':has?(qr?'扫码贺卡':'查看二维码'):'重试二维码';
+    get('pick-qr').disabled=card.pending;
+    get('pick-qr').setAttribute('aria-pressed',String(qr));get('pick-note').setAttribute('aria-pressed',String(!qr));
+    get('open-result').hidden=get('copy').hidden=!linked;
+    get('open-result').href=linked?card.url:'';
+    get('gift-url').hidden=true;get('gift-url').value=linked?card.url:'';
+    get('make-light').hidden=card.noteOnly||!pages||card.pending||!(card.failed||card.url.startsWith(home+'#g.'));
+    get('handoff').hidden=!card.failed;
+    if(!card.blob)return;
+    const tip=card.file?'点「分享给朋友」，或保存后发原图。':mobile?'长按上图保存，再用微信发原图。':canCopyImage()?'复制图片后粘贴到聊天框。':'下载图片后发给朋友。';
+    const preview=card.url.startsWith(home+'#p.')&&card.gift.photo!==example.photo;
+    const label=qr?(preview?'扫码仅显示缩略图。':'朋友长按识别二维码即可拆信。'):
+      card.failed?'二维码暂不可用，可发送这张含正文的图。':card.pending?'高清图已就绪，二维码仍在生成。':has?'这张图含正文。点上方查看二维码。':'此图含正文，可直接保存。';
+    get('card-guide').textContent=label+(card.received?'':tip);
+  }
+  async function paint(card,mode,page=0){
+    if(!card||sharedCard!==card)return;
+    const token=++card.job,qr=mode==='qr',url=qr?card.url:'';
+    const current=()=>sharedCard===card&&token===card.job;
+    card.mode=mode;card.page=page;card.blob=card.file=null;
+    if(card.objectURL)URL.revokeObjectURL(card.objectURL);
+    card.objectURL='';
+    save.hidden=display.hidden=get('system-share').hidden=get('copy-image').hidden=get('poster-pages').hidden=get('redraw').hidden=true;
+    display.removeAttribute('src');save.removeAttribute('href');
+    progress.hidden=false;progress.textContent=qr&&!url?'正在连接寄信服务…':'正在绘制高清贺卡…';
+    display.parentElement.setAttribute('aria-busy','true');
+    get('copy-status').textContent='';get('card-guide').textContent=qr&&!url?'也可以点「高清图」直接保存。':'';
+    controls(card);
+    if(qr&&!url)return;
+    const short=qr||SLFitsNote(card.gift);
+    try{
+      const {scene,img,detail}=await resources(card.gift,short);
+      if(!current())return;
+      const room=scene.assets[short?'portrait':'stage'];
+      let blob,count=1;
+      for(const scale of [1.5,1]){
+        let canvas,globe;
+        try{
+          if(!short&&card.pages&&card.scale===scale){
+            canvas=card.pages.page(page);count=card.pages.count;
+          }else{
+            globe=scene.still(img,card.gift.to,short,scale);
+            if(short)canvas=SLInvitation(card.gift,url,globe,scene.assets.portrait,scale);
+            else{
+              release(card.scene);card.scene=globe;globe=null;
+              card.pages=SLPostcards(card.gift,'',card.scene,scale);
+              card.scale=scale;count=card.pages.count;canvas=card.pages.page(page);
+            }
+          }
+          release(globe);globe=null;
+          blob=await encode(canvas,.96);
+          if(blob.type!=='image/jpeg')throw Error('format');
+          card.width=canvas.width;card.height=canvas.height;
+          break;
+        }catch(err){if(!current()||scale===1)throw err;}
+        finally{release(canvas);release(globe);}
+      }
+      if(!current())return;
+      const name=qr?'雪中来信-扫码贺卡.jpg':'雪中来信-'+(page+1)+'.jpg';
+      card.blob=blob;card.file=fileFor(blob,name);card.objectURL=URL.createObjectURL(blob);
+      display.src=save.href=card.objectURL;save.download=name;
+      display.alt=qr?'扫码贺卡，点按放大':'含正文的贺卡，点按放大';
+      display.hidden=save.hidden=false;
+      get('system-share').hidden=card.received||!card.file;
+      get('copy-image').hidden=!!card.file||!canCopyImage();
+      get('poster-pages').hidden=count===1;
+      get('poster-number').textContent=(page+1)+' / '+count;
+      get('poster-prev').disabled=!page;get('poster-next').disabled=page>=count-1;
+      progress.hidden=true;controls(card);
+      if(detail&&room?.naturalWidth<500)detail.then(()=>{
+        if(!current()||scene.assets[short?'portrait':'stage']===room)return;
+        get('redraw').textContent='更新高清背景';get('redraw').hidden=false;
+      }).catch(()=>{});
+      SLTiming(qr?'扫码图就绪':'信纸图就绪');
+    }catch{
+      if(!current())return;
+      progress.textContent='本次绘图未完成';get('redraw').textContent='重新出图';
+      get('redraw').hidden=false;
+      get('card-guide').textContent=qr?'可先复制收信链接，或切换到高清图。':'可单独保存照片，或重新出图。';
+    }finally{if(current())display.parentElement.setAttribute('aria-busy','false');}
+  }
+  function sheet(gift,noteOnly=false,received=false){
+    forgetCard();
+    const card={gift,url:'',job:0,noteOnly,received,page:0};
+    sharedCard=card;get('share-title').textContent=noteOnly?'保存高清图':'分享给朋友';
+    openDialog(ready);ready.scrollTop=0;
+    return card;
+  }
+  function shareOptions(gift,url){
+    const card=sheet(gift);card.url=url;return paint(card,'qr');
+  }
+  function poster(gift,received=false){
+    if(gift)return paint(sheet(gift,true,received),'note');
+  }
+  get('poster-prev').addEventListener('click',()=>paint(sharedCard,'note',sharedCard.page-1));
+  get('poster-next').addEventListener('click',()=>paint(sharedCard,'note',sharedCard.page+1));
+  get('pick-note').addEventListener('click',()=>{if(sharedCard.mode!=='note')paint(sharedCard,'note');});
+  get('pick-qr').addEventListener('click',()=>{
+    const card=sharedCard;
+    if(!card.url)publish(card);
+    else if(card.mode!=='qr')paint(card,'qr');
+  });
+  get('redraw').addEventListener('click',()=>{
+    sharedCard.pages=null;
+    return paint(sharedCard,sharedCard.mode,sharedCard.page);
+  });
+  get('close-share').addEventListener('click',()=>closeDialog(ready));
+  ready.addEventListener('close',()=>{if(!ready.hasAttribute('open'))forgetCard();});
+  get('save-poster').addEventListener('click',()=>poster(readDraft()));
+  async function copyLink(){
+    const field=get('gift-url');
+    try{await navigator.clipboard.writeText(field.value);get('copy-status').textContent='已复制，把链接粘贴到朋友的聊天框即可。';}
+    catch{field.hidden=false;field.focus();field.select();field.setSelectionRange(0,field.value.length);let done=false;try{done=document.execCommand('copy');}catch{}
+      get('copy-status').textContent=done?'链接已复制，可以发给朋友了。':'链接已选中，可长按复制完整链接。';}
+  }
+  get('copy').addEventListener('click',copyLink);
   function parcel(gift){
     if(!state.ticket)state.ticket=makeTicket();
     remember();
     return {ticket:state.ticket,gift};
   }
-  function sharingError(err){
-    const code=err.code;
-    const notes={400:'寄信数据没有读完整。',401:'寄信服务没有接受这次访问。',403:'当前访问被拒绝，请在浏览器中打开正式网站。',409:'原链接已经封存，再点一次可为新内容生成链接。',413:'照片超过了寄送大小，请换一张较小的照片。',422:'照片或贺卡没有读完整，请重新选择照片。',429:'邮局现在较忙，请稍后再试。',503:'信件暂时未能存入邮局，请稍后再试。'};
-    if(notes[code])return notes[code];
-    if(err.name==='AbortError')return '等待寄信服务超时，重试不会重复生成同一份礼物。';
-    if(err.message==='reply')return '寄信服务没有返回有效收信地址，请重试。';
-    if(code>=400)return '寄信服务暂时无法完成请求（'+code+'）。';
-    return '当前页面无法连上寄信服务，原稿已保留。可以直接发图片或互动文件。';
-  }
-  async function postSealed(gift,version){
-    const packet=await SLDelivery.seal(gift,example.photo);
-    for(let i=0;i<2;i++){
-      if(version!==state.revision)throw Error('updated');
-      try{
-        const result=await request('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:packet.bytes},6500);
-        if(!result.ok)throw Object.assign(Error('http'),{code:result.status});
-        const receipt=await result.json().catch(()=>{throw Error('reply');});
-        if(receipt?.id!==packet.id)throw Error('reply');
-        return home+packet.hash;
-      }catch(err){
-        if(i||navigator.onLine===false||!(err.name==='TypeError'||[502,503,504].includes(err.code)))throw err;
-        await new Promise(resolve=>setTimeout(resolve,650));
-      }
+  async function destination(gift,version){
+    const direct=portableLink(gift);
+    if(direct)return direct;
+    if(pages&&gift.photo===example.photo){
+      const link=await within(SLInline.create(gift,example.photo,home),800).catch(()=>'');
+      if(link)return link;
     }
-  }
-  async function compact(gift){
-    return SLInline.create(gift,example.photo,home).catch(()=>'');
-  }
-  get('make-light').addEventListener('click',async()=>{
-    const card=sharedCard;
-    if(!card)return;
-    const link=await compact(card.gift);
-    if(card!==sharedCard)return;
-    if(link)shareOptions(card.gift,link);
-    else get('copy-status').textContent='这封信装不进预览版二维码。请点「带正文的图」发送。';
-  });
-  async function postGift(gift,version){
-    const payload=JSON.stringify(parcel(gift));
-    for(let i=0;i<2;i++){
-      try{
-        const result=await request('/api/letters',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:payload});
-        if(!result.ok)throw Object.assign(new Error('http'),{code:result.status});
-        const info=await result.json().catch(()=>{throw Error('reply');});
-        if(!/^\/s\/[A-Za-z0-9_-]{32}$/.test(info?.path)||state.ticket&&info.path.slice(3)!==state.ticket)throw Error('reply');
-        return info.path;
-      }catch(err){
-        if(i || !state.ticket || version!==state.revision || !(err.name==='TypeError'||[502,503,504].includes(err.code)) || navigator.onLine===false)throw err;
-        await new Promise(resolve=>setTimeout(resolve,650));
-        if(version!==state.revision)throw err;
-      }
+    if(navigator.onLine===false||state.revision!==version)throw Error('offline');
+    if(pages){
+      const packet=await SLDelivery.seal(gift,example.photo);
+      if(state.revision!==version)throw Error('updated');
+      const receipt=await request('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:packet.bytes},6500);
+      if(receipt?.id!==packet.id)throw Error('reply');
+      return home+packet.hash;
     }
+    const info=await request('/api/letters',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(parcel(gift))});
+    if(!/^\/s\/[A-Za-z0-9_-]{32}$/.test(info?.path)||state.ticket&&info.path.slice(3)!==state.ticket)throw Error('reply');
+    return origin+info.path;
   }
-  get('gift-form').addEventListener('submit',async e=>{
-    e.preventDefault();if(state.send)return;const gift=readDraft();if(!gift)return;
-    if(state.url && state.lastGift){shareOptions(state.lastGift,state.url);return;}
-    const version=state.revision,button=get('generate');state.send=true;button.disabled=true;
-    button.querySelector('span').textContent='正在封装贺卡…';feedback('');get('recovery').hidden=true;
+  async function publish(card){
+    if(card.pending)return;
+    const version=state.revision;
+    card.pending=true;card.failed=false;
+    if(!card.mode)paint(card,'qr');
+    else controls(card);
+    // A late upload must never swap in a different image under a user's finger.
+    card.timer=setTimeout(()=>{
+      if(sharedCard===card&&card.mode==='qr'&&card.pending)paint(card,'note');
+    },650);
     try{
-      const localURL=portableLink(gift);
-      let url=localURL;
-      if(!url){
-        if(pages){
-          if(gift.photo===example.photo)url=await compact(gift);
-          if(version!==state.revision)return;
-          if(!url){
-            try{
-              if(navigator.onLine===false)throw Error('offline');
-              url=await postSealed(gift,version);
-            }catch(err){
-              if(version!==state.revision)return;
-              if(gift.photo!==example.photo)url=await compact(gift);
-              if(!url)throw err;
-            }
-          }
-        }else {
-          if(navigator.onLine===false)throw Error('offline');
-          const path=await postGift(gift,version);
-          if(version!==state.revision)return;
-          state.ticket=path.slice(3);url=origin+path;
-        }
-        if(version!==state.revision)return;
-      }
-      shareOptions(gift,url,true);remember();
+      const url=await within(destination(card.gift,version),9400);
+      if(version!==state.revision)return;
+      card.url=state.url=url;state.lastGift=card.gift;
+      if(!pages&&url.startsWith(origin+'/s/'))state.ticket=url.slice(-32);
+      remember();get('generate').querySelector('span').textContent='分享我的贺卡';
     }catch(err){
       if(version!==state.revision)return;
       if(err.code===409){state.ticket=null;remember();}
-      feedback(sharingError(err));get('recovery').hidden=false;
-    }finally{state.send=false;button.disabled=false;button.querySelector('span').textContent=state.url?'分享我的贺卡':'生成贺卡并分享';}
+      card.failed=true;
+    }finally{clearTimeout(card.timer);card.pending=false;}
+    if(sharedCard!==card)return;
+    if(card.mode==='qr')return paint(card,card.url?'qr':'note');
+    controls(card);
+  }
+  get('gift-form').addEventListener('submit',e=>{
+    e.preventDefault();
+    const gift=readDraft();if(!gift)return;
+    feedback();
+    if(state.url&&state.lastGift)return shareOptions(state.lastGift,state.url);
+    return publish(sheet(gift));
   });
-  get('share-flat').addEventListener('click',()=>poster(readDraft(),''));
-  get('rescue-html').addEventListener('click',()=>{const item=readDraft();if(item)saveGift(item);});
+  // Thumbnail QR is opt-in and never replaces the full-quality draft URL.
+  get('make-light').addEventListener('click',async()=>{
+    const card=sharedCard,button=get('make-light');
+    if(!card)return;
+    button.disabled=true;
+    const link=await within(SLInline.create(card.gift,example.photo,home),3000).catch(()=>'');
+    button.disabled=false;
+    if(sharedCard!==card||card.pending)return;
+    if(link){card.url=link;card.failed=false;return paint(card,'qr');}
+    get('copy-status').textContent='内容超出二维码容量，请发送高清图。';
+  });
   get('handoff').addEventListener('click',()=>{
     const gift=readDraft();if(!gift)return;const form=get('continue-form');
     get('parcel-payload').value=JSON.stringify(parcel(gift));form.action=origin+'/make';form.submit();
   });
-  async function copyLink(){
-    const field=get('gift-url');
-    try{await navigator.clipboard.writeText(field.value);get('copy-status').textContent='已复制，把链接粘贴到朋友的聊天框即可。';}
-    catch{field.hidden=false;field.focus();field.select();field.setSelectionRange(0,field.value.length);let done=false;try{done=document.execCommand('copy');}catch{}
-      get('copy-status').textContent=done?'链接已复制，可以发给朋友了。':'链接已选中，可长按或按复制快捷键；也可以直接扫码。';}
-  }
-  get('copy').addEventListener('click',copyLink);
-  get('system-share').addEventListener('click',async()=>{
-    const file=sharedCard?.file;
-    if(!file)return;
-    try{
-      await navigator.share({files:[file]});
-    }catch(err){
-      if(err.name!=='AbortError'){
-        get('copy-status').textContent='这里暂时无法直接分享图片。请长按保存，再从相册发给朋友。';
-      }
-    }
-  });
-  get('save-invitation').addEventListener('click',()=>{
-    get('copy-status').textContent='如果没有开始下载，请长按上方图片保存到相册。';
-  });
-  get('close-share').addEventListener('click',()=>closeDialog(get('ready')));
-  function drawPosterPage(){
-    get('copy-poster').hidden=!canCopyImage();get('poster-info').textContent='';
-    const img=posterSet.page(posterPage);get('poster-image').src=img;const link=get('download-poster');link.href=img;
-    link.download=posterSet.count>1?'雪中来信-'+(posterPage+1)+'.png':'雪中来信.png';
-    get('poster-pages').hidden=posterSet.count<=1;get('poster-prev').disabled=posterPage===0;get('poster-next').disabled=posterPage===posterSet.count-1;
-    get('poster-number').textContent=(posterPage+1)+' / '+posterSet.count;
-  }
-  async function poster(gift,url,onError=feedback){
-    if(!gift)return;
-    const scene=await baseRenderer;if(!scene){onError('水晶球尚未准备好，请重新打开。');return;}
-    const img=await SLImage(gift.photo);
-    const short=!url && SLFitsNote(gift);
-    try{await Promise.all([SLMedia.artwork(scene,short,gift.photo===example.photo),document.fonts?.ready]);}
-    catch{onError('未能加载贺卡素材，请稍后重试。');return;}
-    if(short){
-      const art=SLInvitation(gift,'',scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to,true),scene.assets.portrait);
-      const data=art.toDataURL('image/png');posterSet={count:1,page:()=>data};
-    }else posterSet=SLPostcards(gift,url,scene.still(gift.photo===example.photo?scene.assets.sample:img,gift.to));
-    posterPage=0;drawPosterPage();openDialog(get('poster-dialog'));
-  }
-  get('poster-prev').addEventListener('click',()=>{if(posterPage>0){posterPage--;drawPosterPage();}});
-  get('poster-next').addEventListener('click',()=>{if(posterPage<posterSet.count-1){posterPage++;drawPosterPage();}});
-  get('save-poster').addEventListener('click',()=>poster(readDraft(),''));
-  get('share-poster').addEventListener('click',()=>{if(sharedCard)poster(sharedCard.gift,'');});
   function recipientCard(){
     const gift=state.showing;
     if(!gift)return;
@@ -480,31 +544,17 @@
     else if(ticket)shareOptions(gift,origin+'/s/'+ticket[1]);
     else if(state.url && state.lastGift && state.lastGift.photo===gift.photo && state.lastGift.to===gift.to
       && state.lastGift.letter===gift.letter && state.lastGift.from===gift.from)shareOptions(gift,state.url);
-    else poster(gift,'');
+    else poster(gift);
   }
-  // Keep the personal letter as a picture. The share sheet belongs to the sender.
-  async function keepLetter(event){
-    const item=state.showing,button=event.currentTarget;
-    if(!item||button.disabled)return;
-    const label=button.querySelector('span');
-    let failed=false;
-    button.disabled=true;label.textContent='正在出图…';
-    try{await poster(item,'',()=>{failed=true;});}
-    catch{failed=true;}
-    finally{
-      label.textContent=failed?'重试保存':'保存来信';
-      button.disabled=false;
-    }
+  for(const id of ['recipient-poster','letter-poster']){
+    get(id).addEventListener('click',()=>poster(state.showing,true));
   }
-  get('recipient-poster').addEventListener('click',keepLetter);
-  get('letter-poster').addEventListener('click',keepLetter);
-  get('close-poster').addEventListener('click',()=>closeDialog(get('poster-dialog')));
   async function openGift(id){
     showNotice('正在拆封','正在取出球里的照片和信。');
     const fragment=location.hash.slice(1);if(!/^[A-Za-z0-9_-]{43}$/.test(fragment)){showNotice('链接少了一截','请让寄信人重新复制完整链接，包括 # 后面的部分。');return;}
     let packet;
-    try{const response=await request('/api/gifts/'+id);if(response.status===404){showNotice('没有找到这份礼物','请向寄信人核对礼物链接。');return;}if(!response.ok)throw Error();packet=new Uint8Array(await response.arrayBuffer());}
-    catch{showNotice('暂时没取到礼物','请检查网络，再试着拆开这封信。',true);return;}
+    try{packet=new Uint8Array(await request('/api/gifts/'+id));}
+    catch(err){showNotice('暂时没取到礼物',err.code===404?'请向寄信人核对礼物链接。':'请检查网络，再试着拆开这封信。',err.code!==404);return;}
     try{
       if(packet.length<33||packet[0]!==83||packet[1]!==76||packet[2]!==1)throw Error();
       const key=await crypto.subtle.importKey('raw',unbase(fragment),'AES-GCM',false,['decrypt']);
@@ -543,13 +593,13 @@
     try{
       const res=await request('/api/gifts/'+target.id,{priority:'high'},10000);
       if(hash!==location.hash)return;
-      if(res.status===404){showNotice('没有找到这份礼物','请向寄信人核对礼物链接。');return;}
-      if(!res.ok)throw Error('network');
-      const item=await SLDelivery.open(new Uint8Array(await res.arrayBuffer()),target.id,target.secret,example.photo);
+      const item=await SLDelivery.open(new Uint8Array(res),target.id,target.secret,example.photo);
       if(!valid(item))throw Error('item');
       if(hash===location.hash)await openPublishedGift(item);
-    }catch{
-      if(hash===location.hash)showNotice('暂时没能拆开','请检查网络和链接，或请寄信人发一张带正文的图。',true);
+    }catch(err){
+      if(hash!==location.hash)return;
+      if(err.code===404){showNotice('没有找到这份礼物','请向寄信人核对礼物链接。');return;}
+      showNotice('暂时没能拆开','请检查网络和链接，或请寄信人发一张带正文的图。',true);
     }
   }
   if(pages && enclosed.trim()==='null'){

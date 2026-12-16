@@ -361,9 +361,10 @@ class SLPaperGlass {
     c.clearRect(0,0,w,h);
     const baseOrigin=float(0,0,0),foot=p(0,.04,0),center=p(0,2.10,0),r=size*.363;
     if(s.poster){
+      c.imageSmoothingQuality='high';
       const photo=this.a.stage;
-      const cropWidth=photo.height*w/h;
-      if(!s.cutout)c.drawImage(photo,0,0,cropWidth,photo.height,0,0,w,h);
+      const ph=photo.naturalHeight||photo.height,cropWidth=ph*w/h;
+      if(!s.cutout)c.drawImage(photo,0,0,cropWidth,ph,0,0,w,h);
       c.save();c.translate(foot[0],foot[1]+size*.006);c.scale(1,.17);
       const shadow=c.createRadialGradient(0,0,0,0,0,r*1.15);
       shadow.addColorStop(0,'#150706f5');shadow.addColorStop(.62,'#100606ab');shadow.addColorStop(1,'#0c0e0c00');

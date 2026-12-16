@@ -192,13 +192,22 @@ class SnowExperience {
     this.room.light=1;this.room.wind=this.snow.curl*32;
     this.activeUntil=performance.now()+1600;
   }
-  still(img,name,cutout=false){
-    const canvas=document.createElement('canvas');canvas.width=cutout?1120:1434;canvas.height=cutout?1120:996;const r=new SLPaperGlass(canvas,this.assets);
-    const snow=new SnowCurrent(1240);
-    snow.shake(.49);
-    for(let i=0;i<104;i++)snow.step(1/30);
-    r.setPhoto(img);r.setName(name);r.render(canvas.width,canvas.height,{yaw:-.18,pitch:0,wobble:0,lift:0,poster:true,cutout,snow,time:5,train:-.21});
-    return canvas;
+  still(img,name,cutout=false,scale=1.5){
+    if(!this.printSnow){
+      const snow=new SnowCurrent(1240);
+      snow.shake(.49);
+      for(let i=0;i<104;i++)snow.step(1/30);
+      this.printSnow={particles:snow.particles};
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=(cutout?1120:1434)*scale;canvas.height=(cutout?1120:996)*scale;
+    const r=new SLPaperGlass(canvas,this.assets);
+    try{
+      r.setPhoto(img);r.setName(name);
+      r.render(canvas.width,canvas.height,{yaw:-.18,pitch:0,wobble:0,lift:0,poster:true,cutout,snow:this.printSnow,time:5,train:-.21});
+      return canvas;
+    }catch(error){canvas.width=canvas.height=0;throw error;}
+    finally{for(const layer of [r.film,r.plaque])if(layer)layer.width=layer.height=0;}
   }
   loop(now){
     requestAnimationFrame(this.loop);

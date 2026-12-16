@@ -210,3 +210,45 @@ test('a recipient can inspect and zoom a photo before the globe is ready, withou
   assert.equal(el('image-window').dataset.zoom,'out');
   assert.ok(!el('ready').open);
 });
+
+test('a transient storage failure is retried once with identical bytes and no new gift ID',async()=>{
+  const bodies=[];
+  const {el}=await sender({fetch:async(url,options)=>{
+    bodies.push(options.body);
+    if(bodies.length===1)return {ok:false,status:503};
+    const hash=await crypto.subtle.digest('SHA-256',options.body);
+    return {ok:true,json:async()=>({id:Buffer.from(hash).subarray(0,24).toString('base64url')})};
+  }});
+  await send(el);
+  assert.equal(bodies.length,2);
+  assert.deepEqual(bodies[0],bodies[1]);
+  if(el('pick-qr').textContent==='查看二维码')el('pick-qr').click();
+  await flush();
+  assert.match(el('open-result').href,/^https:.*#g\./);
+  assert.equal(el('invitation').hidden,false);
+});
+test('retry stops after two network failures and skips permanent rejections',async()=>{
+  for(const status of [0,413,429]){
+    let count=0;
+    const {el}=await sender({fetch:async()=>{
+      count++;
+      if(!status)throw new TypeError('network unavailable');
+      return {ok:false,status};
+    }});
+    await send(el);
+    assert.equal(count,status===0?2:1);
+    assert.equal(el('save-invitation').hidden,false);
+    assert.equal(el('pick-qr').textContent,'重试二维码');
+  }
+});
+test('closing the share sheet cancels an upcoming upload retry',async()=>{
+  let count=0;
+  const {el}=await sender({fetch:async()=>{
+    count++;
+    el('ready').removeAttribute('open');
+    el('ready').close();
+    return {ok:false,status:502};
+  }});
+  await send(el);
+  assert.equal(count,1);
+});

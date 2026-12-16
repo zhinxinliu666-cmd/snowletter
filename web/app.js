@@ -364,7 +364,7 @@
   function controls(card){
     const qr=card.mode==='qr',has=!!card.url,linked=qr&&has;
     get('formats').hidden=card.noteOnly;
-    get('pick-qr').textContent=card.pending?'二维码生成中…':has?(qr?'扫码贺卡':'查看二维码'):'重试二维码';
+    get('pick-qr').textContent=card.pending?(card.retrying?'正在重试…':'二维码生成中…'):has?(qr?'扫码贺卡':'查看二维码'):'重试二维码';
     get('pick-qr').disabled=card.pending;
     get('pick-qr').setAttribute('aria-pressed',String(qr));get('pick-note').setAttribute('aria-pressed',String(!qr));
     get('open-result').hidden=get('copy').hidden=!linked;
@@ -485,7 +485,8 @@
     remember();
     return {ticket:state.ticket,gift};
   }
-  async function destination(gift,version){
+  async function destination(card,version){
+    const {gift}=card;
     const direct=portableLink(gift);
     if(direct)return direct;
     if(pages&&gift.photo===example.photo){
@@ -495,8 +496,20 @@
     if(navigator.onLine===false||state.revision!==version)throw Error('offline');
     if(pages){
       const packet=await SLDelivery.seal(gift,example.photo);
-      if(state.revision!==version)throw Error('updated');
-      const receipt=await request('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:packet.bytes},6500);
+      // The service indexes ciphertext by its digest. Reuse it even if only the reply was lost.
+      const active=()=>sharedCard===card&&card.pending&&state.revision===version&&navigator.onLine!==false;
+      if(!active())throw Error('cancelled');
+      const upload=()=>request('/api/gifts',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:packet.bytes},6500);
+      let receipt;
+      try{receipt=await upload();}
+      catch(err){
+        const transient=err.name==='AbortError'||err.name==='TypeError'||err.code===408||err.code>=500;
+        if(!transient||!active())throw err;
+        card.retrying=true;controls(card);
+        await new Promise(resolve=>setTimeout(resolve,320));
+        if(!active())throw Error('cancelled');
+        receipt=await upload();
+      }
       if(receipt?.id!==packet.id)throw Error('reply');
       return home+packet.hash;
     }
@@ -507,7 +520,7 @@
   async function publish(card){
     if(card.pending)return;
     const version=state.revision;
-    card.pending=true;card.failed=false;
+    card.pending=true;card.failed=false;card.retrying=false;
     if(!card.mode)paint(card,'qr');
     else controls(card);
     // A late upload must never swap in a different image under a user's finger.
@@ -515,7 +528,7 @@
       if(sharedCard===card&&card.mode==='qr'&&card.pending)paint(card,'note');
     },650);
     try{
-      const url=await within(destination(card.gift,version),9400);
+      const url=await within(destination(card,version),pages?15500:9400);
       if(version!==state.revision)return;
       card.url=state.url=url;state.lastGift=card.gift;
       if(!pages&&url.startsWith(origin+'/s/'))state.ticket=url.slice(-32);

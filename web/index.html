@@ -78,32 +78,36 @@
 <div class="end-row"><label for="from" class="address signature"><span>落款</span><input id="from" type="text" maxlength="32" autocomplete="off" placeholder="你的名字（选填）"></label><span class="count" id="letter-count">0 / 1600</span></div>
 </div>
 <p class="status form-status" id="form-status" aria-live="polite"></p>
-<div class="recovery" id="recovery" hidden><button type="button" id="share-flat" class="primary">保存带祝福的图片</button>
-<p>不用网络就能保存。图片会显示正文，不含二维码。</p>
-<div class="rescue-row"><button type="button" class="text-button" id="rescue-html">保存互动文件</button>
-<button type="button" id="handoff" class="text-button">把原稿交给旧站寄出</button></div></div>
 <button class="primary" id="generate" type="submit"><svg aria-hidden="true"><use href="#send-symbol"/></svg><span>生成贺卡并分享</span></button>
-<p class="access-note">自选照片或超长信件会尝试在线保存。连接失败时可用压缩预览。拿到二维码或链接的人都能查看。</p>
-<div class="editor-tools"><button class="text-button" type="button" id="preview">预览收礼效果</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-poster">保存信纸图片</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-file">保存互动文件</button></div>
+<p class="access-note">扫码版会尝试在线保存自选照片和长信，拿到链接的人都能查看。只想存在手机上，可点下方「保存高清图」。</p>
+<div class="editor-tools"><button class="text-button" type="button" id="preview">预览收礼效果</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-poster">保存高清图</button><span aria-hidden="true">·</span><button class="text-button" type="button" id="save-file">保存互动文件</button></div>
 </form>
 </section>
 <section class="desk" id="notice" hidden aria-labelledby="notice-title"><h1 id="notice-title">正在拆封</h1><p class="intro" id="notice-text">正在取出球里的照片和信。</p><button type="button" id="retry" class="primary" hidden>重新打开</button></section></main>
 <dialog id="ready" aria-labelledby="share-title"><div class="share-paper">
 <div class="dialog-top"><h2 id="share-title">分享给朋友</h2><button type="button" class="close" id="close-share" aria-label="关闭分享">×</button></div>
-<div class="card-preview" aria-busy="true">
-  <p id="preparing-card" role="status">正在装进水晶球…</p>
-  <img id="invitation" alt="可保存的圣诞贺卡。识别图中二维码，可打开这只水晶球和贺信。" hidden>
+<div class="formats" id="formats" role="group" aria-label="选择贺卡样式">
+  <button id="pick-qr" type="button">扫码贺卡</button><button id="pick-note" type="button">高清图 · 含正文</button>
 </div>
-<p class="share-intro" id="card-guide" aria-live="polite">长按保存图片，发给朋友。对方可长按识别图中二维码。</p>
+<div class="card-preview" aria-busy="true">
+  <p id="preparing-card" role="status">正在绘制…</p>
+  <img id="invitation" alt="贺卡图片，点按放大" hidden>
+</div>
+<div id="poster-pages" class="poster-pages" hidden><button type="button" id="poster-prev">上一张</button><span id="poster-number"></span><button type="button" id="poster-next">下一张</button></div>
+<p class="share-intro" id="card-guide" aria-live="polite"></p>
 <div class="card-actions">
   <button id="copy-image" type="button" class="primary" hidden>复制图片</button>
   <button id="system-share" type="button" class="primary" hidden><svg aria-hidden="true"><use href="#send-symbol"/></svg>分享给朋友</button>
-  <a class="primary" id="save-invitation" download="雪中来信-扫码贺卡.jpg" hidden><svg aria-hidden="true"><use href="#download-symbol"/></svg>保存贺卡图片</a>
+  <a class="primary" id="save-invitation" download="雪中来信.jpg" hidden><svg aria-hidden="true"><use href="#download-symbol"/></svg>保存高清图</a>
 </div>
-<div class="link-tools"><a id="open-result" href="/" target="_blank" rel="noopener noreferrer">打开收信页</a>
-<button class="text-button" type="button" id="copy">复制链接</button>
-<button type="button" class="text-button" id="share-poster">带正文的图</button></div>
-<button id="make-light" type="button" class="text-button" hidden>对方打不开？生成免寄存预览版</button>
+<div class="link-tools">
+  <a id="open-result" href="/" target="_blank" rel="noopener noreferrer">打开收信页</a>
+  <button class="text-button" type="button" id="copy">复制链接</button>
+  <button class="text-button" type="button" id="view-photo">单独看照片</button>
+  <button class="text-button" type="button" id="redraw" hidden>重新出图</button>
+</div>
+<button id="make-light" type="button" class="text-button" hidden>生成免寄存二维码（照片仅为缩略图）</button>
+<button id="handoff" type="button" class="text-button" hidden>将原稿交给旧站寄出</button>
 <label class="visually-hidden" for="gift-url">礼物链接</label><input id="gift-url" readonly hidden>
 <p class="status" id="copy-status" aria-live="polite"></p>
 </div></dialog>
@@ -113,8 +117,11 @@
   <button class="primary send-own" type="button" data-edit hidden>返回制作</button>
   <button class="keep-letter" type="button" id="letter-poster"><svg aria-hidden="true"><use href="#download-symbol"/></svg><span aria-live="polite">保存来信</span></button>
 </div></div></dialog>
-<dialog id="poster-dialog" aria-labelledby="poster-title"><div class="poster-sheet"><div class="dialog-top"><h2 id="poster-title">信纸图片</h2><button class="close" type="button" id="close-poster" aria-label="关闭图片">×</button></div><p>图片含正文，可长按保存到手机。</p><img id="poster-image" alt="含水晶球、照片和完整祝福的贺卡"><div id="poster-pages" class="poster-pages" hidden><button type="button" id="poster-prev">上一张</button><span id="poster-number"></span><button type="button" id="poster-next">下一张</button></div>
-<div class="poster-actions"><button type="button" id="copy-poster" class="primary" hidden>复制这张图片</button><a id="download-poster" class="primary" download="雪中来信.png">下载高清图片</a></div>
+<dialog id="poster-dialog" aria-labelledby="poster-title"><div class="poster-sheet">
+<div class="dialog-top"><h2 id="poster-title">保存到手机</h2><button class="close" type="button" id="close-poster" aria-label="关闭图片">×</button></div>
+<p id="save-guide">长按下图，选择「保存图片」。</p>
+<img id="poster-image" alt="长按保存图片">
+<div class="poster-actions"><button type="button" id="native-save" class="primary" hidden>系统分享</button><button type="button" id="copy-poster" class="primary" hidden>复制图片</button><a id="download-poster" class="primary" download="雪中来信.jpg">下载图片</a></div>
 <p id="poster-info" role="status"></p></div></dialog>
 <form id="continue-form" method="post" enctype="application/x-www-form-urlencoded" target="_blank" rel="noopener" hidden><input type="hidden" name="parcel" id="parcel-payload"></form>
 <div id="assets" hidden aria-hidden="true"><img id="env-data" alt="" src="@@preview:environment.webp@@" data-full="@@asset:environment.webp@@"><img id="base-data" alt="" src="@@preview:base.webp@@" data-full="@@asset:base.webp@@"><img id="objects-data" alt="" src="@@preview:objects.webp@@" data-full="@@asset:objects.webp@@"><img id="glass-data" alt="" src="@@preview:glass.webp@@" data-full="@@asset:glass.webp@@"><img id="chalet-data" alt="" src="@@preview:chalet.webp@@" data-full="@@asset:chalet.webp@@"><img id="train-data" alt="" src="@@preview:train.webp@@" data-full="@@asset:train.webp@@"><img id="sample-data" alt="" src="@@preview:winter-cabin.jpg@@" data-full="@@asset:winter-cabin.jpg@@" ></div>

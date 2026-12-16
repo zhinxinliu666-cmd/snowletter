@@ -9,7 +9,7 @@ const home='https://example.org/snowletter/';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 // Run the actual app and portable URL codec. Stub the scene, OS capabilities and DOM.
-async function visit(url,{storage=new Map(),state=null,native=false,loading=false}={}){
+async function visit(url,{storage=new Map(),state=null,native=false,loading=false,stalled=false,fetch,lowMemory=false,offline=false}={}){
   const elements=new Map();
   function el(id){
     if(!elements.has(id))elements.set(id,{
@@ -30,20 +30,26 @@ async function visit(url,{storage=new Map(),state=null,native=false,loading=fals
     getElementById:el,head:{querySelectorAll:()=>[]},querySelector:()=>true,
     querySelectorAll:q=>({'[data-compose]':compose,'[data-edit]':edit}[q]||[])
   };
-  const artwork=[];
+  const artwork=[],files=[];
+  const canvas=scale=>({
+    width:1200*scale,height:1600*scale,
+    toBlob(callback){callback(lowMemory&&scale>1?null:new Blob(['JPG'],{type:'image/jpeg'}));}
+  });
+  const hang=()=>new Promise(()=>{});
+  if(stalled)document.fonts={ready:hang()};
   const scene={setPhoto(){},setName(){},assets:{},still(){}};
   await vm.runInNewContext(code,{
-    document,history,location:new URL(url),URL,URLSearchParams,TextEncoder,TextDecoder,atob,btoa,File,
+    document,history,location:new URL(url),URL,URLSearchParams,TextEncoder,TextDecoder,atob,btoa,File,Blob,fetch,AbortController,crypto,
     sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
-    window:{scrollTo(){},addEventListener(){}},navigator:native?{canShare:()=>true,share(){}}:{},
-    Image:class{},matchMedia:()=>({matches:true}),setTimeout:fn=>fn(),requestAnimationFrame:fn=>fn(),
+    window:{scrollTo(){},addEventListener(){}},navigator:{onLine:!offline,...native&&{canShare:()=>true,share(data){files.push(...data.files);}}},
+    Image:class{},matchMedia:()=>({matches:true}),clearTimeout,setTimeout:(fn,ms)=>ms===0?fn():setTimeout(fn,ms/30),requestAnimationFrame:fn=>fn(),
     SLChimes:class{music={receive(){},paint(){}};play(){}},SLTiming(){},
-    SLMedia:{load:async()=>({}),artwork:async()=>{}},SLImage:async()=>({}),SLFitsNote:()=>true,
-    SLInvitation(gift,link){artwork.push({gift,link});return {toDataURL:()=>el('sample-data').src};},
-    SnowExperience:{start:()=>loading?new Promise(()=>{}):Promise.resolve(scene)}
+    SLMedia:{load:async()=>({}),artwork:stalled?hang:async()=>{}},SLImage:async()=>({}),SLFitsNote:()=>true,
+    SLInvitation(gift,link,globe,room,scale){artwork.push({gift,link,scale});return canvas(scale);},
+    SnowExperience:{start:()=>loading?hang():Promise.resolve(scene),prototype:{still(){}}}
   });
   await flush();
-  return {el,compose,edit,history,artwork};
+  return {el,compose,edit,history,artwork,files};
 }
 
 test('the recipient can read immediately and start an independent card even while the globe loads',async()=>{
@@ -111,8 +117,82 @@ for(const native of [true,false]){
     assert.equal(read('letter-body').textContent,'愿你平安！');
     assert.equal(receiver.compose[1].href,home+'?write=1');
     await read('letter-poster').click({currentTarget:read('letter-poster')});
-    assert.equal(read('poster-dialog').open,true);
+    assert.equal(read('ready').open,true);
+    assert.equal(read('formats').hidden,true);
+    assert.equal(read('system-share').hidden,true);
     assert.equal(receiver.artwork[0].link,'');
     assert.equal(receiver.artwork[0].gift.letter,'愿你平安！');
   });
 }
+
+const uploaded={choice:'upload',photo:'data:image/jpeg;base64,/9j/QUJD',letter:'圣诞快乐',to:'小雪',from:'冬冬'};
+function sender(options){
+  const storage=new Map([['snowletter-pages-v1:'+home,JSON.stringify(uploaded)]]);
+  return visit(home,{storage,...options});
+}
+const send=el=>el('gift-form').submit({preventDefault(){}});
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+test('offline photo remains full quality and shareable even with no WebGL scene',async()=>{
+  const {el,artwork,files}=await sender({offline:true,loading:true,native:true});
+  await send(el);
+  assert.equal(el('invitation').hidden,false);
+  assert.equal(el('open-result').hidden,true);
+  assert.equal(el('pick-qr').textContent,'重试二维码');
+  assert.equal(artwork[0].link,'');
+  assert.equal(artwork[0].gift.photo,uploaded.photo);
+  assert.equal(artwork[0].scale,1.5);
+  await el('system-share').click();
+  assert.equal(files[0].type,'image/jpeg');
+  el('save-invitation').click({preventDefault(){}});
+  assert.equal(el('poster-dialog').open,true);
+  assert.match(el('download-poster').href,/^blob:/);
+  await el('native-save').click();
+  assert.equal(files[0],files[1]);
+  el('view-photo').click();
+  assert.equal(el('poster-image').src,uploaded.photo);
+});
+test('a hung response body, fonts and assets do not block local saving',async()=>{
+  let signal;
+  const {el,artwork}=await sender({stalled:true,fetch:async(url,options)=>{
+    signal=options.signal;return {ok:true,json:()=>new Promise(()=>{})};
+  }});
+  const attempt=send(el);
+  assert.equal(el('ready').open,true);
+  await delay(110);
+  assert.equal(el('save-invitation').hidden,false);
+  assert.equal(el('pick-qr').disabled,true);
+  assert.equal(artwork[0].link,'');
+  await attempt;
+  assert.equal(signal.aborted,true);
+  assert.equal(el('pick-qr').disabled,false);
+  assert.equal(el('open-result').hidden,true);
+  assert.match(el('card-guide').textContent,/二维码暂不可用/);
+});
+test('a late valid upload never replaces the local image without a tap',async()=>{
+  let complete;
+  const {el,artwork}=await sender({fetch:async(url,options)=>{
+    const hash=await crypto.subtle.digest('SHA-256',options.body);
+    const id=Buffer.from(hash).subarray(0,24).toString('base64url');
+    return {ok:true,json:()=>new Promise(resolve=>{complete=()=>resolve({id});})};
+  }});
+  const attempt=send(el);
+  await delay(80);
+  const initial=el('invitation').src;
+  assert.match(initial,/^blob:/);
+  complete();await attempt;
+  assert.equal(el('invitation').src,initial);
+  assert.equal(el('pick-qr').textContent,'查看二维码');
+  el('pick-qr').click();await flush();
+  assert.ok(el('open-result').href.startsWith(home+'#g.'));
+  assert.equal(artwork[1].gift.photo,uploaded.photo);
+  assert.equal(artwork[1].link,el('open-result').href);
+});
+test('small canvas fallback works and local export never posts the letter',async()=>{
+  let network=0;
+  const {el,artwork}=await sender({lowMemory:true,fetch(){network++;}});
+  await el('save-poster').click();
+  assert.deepEqual(artwork.map(a=>a.scale),[1.5,1]);
+  assert.equal(el('invitation').hidden,false);
+  assert.equal(network,0);
+});

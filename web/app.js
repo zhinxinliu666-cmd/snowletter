@@ -66,6 +66,7 @@
     for(const id of ['editor','recipient','notice'])get(id).hidden=id!==which;
     state.mode=which;get('layout').dataset.view=which;
     get('shell').dataset.screen=which;
+    get('look-photo').hidden=which!=='recipient';
     if(which!=='notice')SLTiming(which==='editor'?'可写信':'可拆信');
   };
   function header(which){
@@ -286,8 +287,19 @@
   get('copy-poster').addEventListener('click',()=>copyPicture(get('poster-image'),get('poster-info')));
   // Present the actual image, free of overlays. File sharing must start inside a tap.
   let viewerFile=null;
-  function fullImage(photo=false){
-    const card=sharedCard;
+  function zoomImage(enlarged){
+    const view=get('image-window'),button=get('magnify');
+    view.dataset.zoom=enlarged?'in':'out';
+    button.setAttribute('aria-pressed',String(enlarged));
+    button.textContent=enlarged?'还原大小':'放大图片';
+    view.scrollLeft=(view.scrollWidth-view.clientWidth)/2;
+    view.scrollTop=(view.scrollHeight-view.clientHeight)/2;
+  }
+  function toggleImage(){zoomImage(get('image-window').dataset.zoom!=='in');}
+  get('poster-image').addEventListener('click',toggleImage);
+  get('magnify').addEventListener('click',toggleImage);
+  get('look-photo').addEventListener('click',()=>{if(state.showing)fullImage(true,{gift:state.showing});});
+  function fullImage(photo=false,card=sharedCard){
     if(!card||(!photo&&!card.blob))return;
     const img=get('poster-image'),link=get('download-poster');
     const bundled=photo&&card.gift.photo===example.photo;
@@ -303,6 +315,11 @@
       if(bundled)img.src=link.href=example.photo;
       else if(!photo)img.src=card.objectURL;
     };
+    img.onload=()=>{
+      if(!photo)return;
+      const tiny=!bundled&&Math.max(img.naturalWidth,img.naturalHeight)<=192;
+      get('poster-info').textContent=tiny?'这张照片是缩略图。请寄信人用原照片重新生成扫码贺卡。':img.naturalWidth+' × '+img.naturalHeight;
+    };
     img.src=src;link.href=src;link.download=photo?(src.startsWith('data:image/webp')?'照片.webp':'照片.jpg'):save.download;
     get('poster-title').textContent=photo?'单独保存照片':'保存高清图';
     get('native-save').hidden=!viewerFile;
@@ -310,7 +327,7 @@
     get('poster-info').textContent='';
     const size=!photo?card.width+' × '+card.height+' · ':'';
     get('save-guide').textContent=size+(viewerFile?'长按图片保存，或点「系统分享」选择存储图像。':'长按图片保存。微信里若没有保存选项，请用系统浏览器打开。');
-    openDialog(smallScreenSave);smallScreenSave.scrollTop=0;
+    openDialog(smallScreenSave);smallScreenSave.scrollTop=0;zoomImage(false);
     if(!photo&&mobile)dataFromBlob(card.blob).then(data=>{
       if(img.src===src&&smallScreenSave.hasAttribute('open'))img.src=data;
     }).catch(()=>{});

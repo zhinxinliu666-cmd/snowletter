@@ -27,6 +27,7 @@
 <header class="mast"><div class="wrap mast-inner">
 <div class="brand" aria-label="Snowletter 雪中来信"><span class="brand-mark"><svg aria-hidden="true"><use href="#snow-symbol"/></svg></span><span lang="en" class="wordmark">Snowletter</span><span class="brand-cn">冬日邮局</span></div>
 <div class="mast-actions">
+<button hidden type="button" id="look-photo" class="top-link"><svg aria-hidden="true"><use href="#pic-symbol"/></svg>看照片</button>
 <button type="button" id="music" data-track="@@asset:noel.mp3@@" class="top-link" aria-label="背景音乐" title="播放背景音乐" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17V6l11-2v11M9 9l11-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15.5" rx="3" ry="2.5"/></svg></button>
 <button type="button" id="chimes" class="top-link" aria-label="音效" title="关闭音效" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z"/><path class="on" d="M15.5 8.3a5.5 5.5 0 0 1 0 7.4M18.3 5.3a9.5 9.5 0 0 1 0 13.4"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg></button><button class="top-link" type="button" id="exit-view" aria-label="退出近看">×</button><button class="top-link" id="show-example" hidden type="button"><svg aria-hidden="true"><use href="#mail-symbol"/></svg>拆一封示例</button><button class="top-link" id="back-editor" type="button" hidden>返回制作</button><a class="top-link" id="make-own" data-compose hidden href="/">写新贺卡</a></div></div></header>
 <main class="wrap layout" id="layout">
@@ -118,9 +119,9 @@
   <button class="keep-letter" type="button" id="letter-poster"><svg aria-hidden="true"><use href="#download-symbol"/></svg><span aria-live="polite">保存来信</span></button>
 </div></div></dialog>
 <dialog id="poster-dialog" aria-labelledby="poster-title"><div class="poster-sheet">
-<div class="dialog-top"><h2 id="poster-title">保存到手机</h2><button class="close" type="button" id="close-poster" aria-label="关闭图片">×</button></div>
+<div class="dialog-top"><h2 id="poster-title">保存到手机</h2><button id="magnify" class="text-button" type="button" aria-pressed="false">放大图片</button><button class="close" type="button" id="close-poster" aria-label="关闭图片">×</button></div>
 <p id="save-guide">长按下图，选择「保存图片」。</p>
-<img id="poster-image" alt="长按保存图片">
+<div class="image-window" id="image-window"><img id="poster-image" alt="长按保存图片"></div>
 <div class="poster-actions"><button type="button" id="native-save" class="primary" hidden>系统分享</button><button type="button" id="copy-poster" class="primary" hidden>复制图片</button><a id="download-poster" class="primary" download="雪中来信.jpg">下载图片</a></div>
 <p id="poster-info" role="status"></p></div></dialog>
 <form id="continue-form" method="post" enctype="application/x-www-form-urlencoded" target="_blank" rel="noopener" hidden><input type="hidden" name="parcel" id="parcel-payload"></form>

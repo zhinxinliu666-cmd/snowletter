@@ -423,3 +423,15 @@ dialog{color:var(--ink);border-radius:8px;border:0;max-width:min(31.5rem,calc(10
 @media(max-width:360px){
   .formats button{font-size:.83rem}.formats button:disabled{font-size:.78rem}
 }
+
+/* Keep attribution in the page flow, away from the card and globe controls. */
+.close-up .credits{display:none}
+.credits{color:#f9ebd3;background:#211411bc;padding:0 1rem env(safe-area-inset-bottom)}
+.credits details{max-width:39rem;margin:auto}
+.credits summary{text-align:center;cursor:pointer;font-size:.8rem;padding:.8rem 0;line-height:1.6}
+.credits summary span{display:inline-block;margin-left:.4em;text-decoration:underline;text-underline-offset:.2em}
+.credits-note{padding:1.1rem 0 2rem;border-top:1px solid #d7bd8659;font-size:.92rem;line-height:1.78}
+.credits-note h2{font-size:1.22rem;color:#f7dba4}
+.credits-note p{margin:.62rem 0}
+.credits-note section{margin:1.35rem 0}
+.credits-note a{color:#ffe1aa;text-underline-offset:.2em}

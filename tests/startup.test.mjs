@@ -84,3 +84,13 @@ test('detail can arrive out of order or fail without changing the recipient phot
   assert.ok(swaps.includes('env')&&swaps.includes('objects')&&!swaps.includes('train'));
   assert.ok(!calls.includes('stage')&&!calls.includes('glass'));
 });
+
+test('bilingual credits travel with the shell, outside the sender and recipient panels',()=>{
+  const footer=markup.match(/<footer class="credits">([\s\S]*?)<\/footer>/)?.[1];
+  assert.ok(footer && markup.indexOf('<footer')>markup.indexOf('</main>'));
+  assert.ok(markup.indexOf('<footer')<markup.indexOf('<dialog id="ready"'));
+  assert.match(footer,/<details>\s*<summary>© 2026 刘芷欣 · Zhixin \(Jasmine\) Liu/);
+  assert.match(footer,/书面同意，署名不能替代授权/);
+  assert.match(footer,/prior written permission from the author, even with credit/);
+  assert.ok(footer.includes('https://github.com/zhinxinliu666-cmd/snowletter#credits'));
+});

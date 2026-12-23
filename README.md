@@ -4,6 +4,8 @@
 
 上传照片，写下祝福，生成可以发给朋友的二维码贺卡。拖动水晶球可以旋转视角，按住再松手可以扬雪，还可以依次点亮照片、小屋和火车。支持触屏、鼠标和键盘。
 
+© 2026 刘芷欣 · Zhixin (Jasmine) Liu · [版权与署名 / Copyright & Attribution](#credits)
+
 ## 手机收信与回寄
 
 点水晶球上方的「拆开贺卡」读信。点右上角「看照片」可单独查看和保存照片。贺卡大图和照片均可点按放大、拖动查看。点「保存来信」可保存含正文的图片。想给朋友送祝福，点水晶球下方或信末的「我也寄一张贺卡」，进入[空白写信页](https://zhinxinliu666-cmd.github.io/snowletter/?write=1)。新草稿独立保存，刷新后可继续写。制作时点「预览收礼效果」可以试读，点「返回继续编辑」保留原稿。
@@ -59,3 +61,31 @@ npm run dev
 | `tests/` | 动画、收信、二维码和存储回归测试 |
 
 字体授权见 [art/font-licenses.txt](art/font-licenses.txt)。二维码实现及 MIT 许可见 [web/vendor/qr.js](web/vendor/qr.js)。
+
+<a id="credits"></a>
+
+## Copyright & Attribution · 版权与署名
+
+© 2026 刘芷欣 · Zhixin (Jasmine) Liu
+
+《雪中来信》（Snowletter）是我创作的互动水晶球贺卡项目。欢迎你免费制作、保存和分享个人贺卡，把一场雪寄给想念的人。你上传的照片和写下的信件仍归各自的权利人所有。
+
+欢迎学习、交流和非商业二次开发。使用本项目的代码或原创资源时，请保留作者姓名和[项目来源](https://github.com/zhinxinliu666-cmd/snowletter)，并明确说明你的修改与贡献。
+
+未经许可，请勿原样或仅作表面修改后重新发布本项目。请勿将本项目作为自己的原创成果用于竞赛、学术提交、作品集或商业展示。
+
+**将本项目的代码或原创资源用于商业用途，须事先获得作者的书面同意。注明来源或保留署名不能替代授权。**
+
+第三方组件和字体适用各自的许可，详见[二维码组件](web/vendor/qr.js)和[字体许可](art/font-licenses.txt)。
+
+### English
+
+I created Snowletter as an interactive snow globe for sending personal greetings. You are welcome to make, save and share personal cards for free. Photos and messages belong to their respective rights holders.
+
+I welcome learning, discussion and noncommercial development. When using my code or original assets, retain the author’s name, link to [this repository](https://github.com/zhinxinliu666-cmd/snowletter) and clearly describe your changes and contributions.
+
+Please obtain permission before republishing this project unchanged or with only superficial edits. Do not present it as your own original work in competitions, academic submissions, portfolios or commercial showcases.
+
+**Any commercial use of this project’s code or original assets requires the author’s prior written permission. Credit alone does not grant that permission.**
+
+The [QR code library](web/vendor/qr.js) and [fonts](art/font-licenses.txt) remain under their own licenses.

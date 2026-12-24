@@ -126,7 +126,7 @@ async function SLCreateScene(){
     if(performance.now()-start>5){await SLNextFrame();start=performance.now();}
   }
 }
-function SLImage(src,priority="auto"){return new Promise((resolve,reject)=>{const im=new Image();im.fetchPriority=priority;im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('图像未能解码'));im.src=src;});}
+function SLImage(src,priority="auto"){return new Promise((resolve,reject)=>{const im=new Image();im.fetchPriority=priority;im.onload=()=>resolve(im);im.onerror=()=>reject(new Error('Image decode failed'));im.src=src;});}
 function SLPhotoSize(image){
   const aspect=image.naturalWidth/image.naturalHeight;
   const iw=Math.min(1.74,1.51*aspect),ih=iw/aspect;

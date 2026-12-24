@@ -111,3 +111,14 @@ test('stills reuse one snow simulation and release temporary canvases after each
   }
   assert.equal(steps,104);
 });
+
+test('printed English letters wrap at spaces and preserve long words',()=>{
+  calls.length=0;
+  const letter='Meet me by the window for hot chocolate. '+ 'W'.repeat(48);
+  const card=SLPostcards({letter,to:'Emily',from:'Alex'},'',{});
+  card.page(0);
+  const lines=calls.filter(c=>c[0]==='label'&&c[2]===78).map(c=>c[1]);
+  assert.equal(lines.join(''),letter);
+  assert.equal(lines[0].trim(),'Meet me by the window');
+  assert.ok(lines.every(s=>s.length<=22));
+});

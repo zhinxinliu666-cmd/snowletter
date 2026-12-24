@@ -94,3 +94,25 @@ test('bilingual credits travel with the shell, outside the sender and recipient 
   assert.match(footer,/prior written permission from the author, even with credit/);
   assert.ok(footer.includes('https://github.com/zhinxinliu666-cmd/snowletter#credits'));
 });
+
+test('English entry shares existing media, embeds offline and ships only English UI',async()=>{
+  const folder=new URL('en/',pageDir);
+  const en=readFileSync(new URL('index.html',folder),'utf8');
+  assert.match(markup,/hreflang="en" href="\.\/en\/\?write=1"/);
+  assert.doesNotMatch(en,/\p{Script=Han}|@@asset:|@@preview:/u);
+  assert.match(en,/<html lang="en">/);
+  assert.match(en,/Commercial use of the code or original assets requires prior written permission/);
+  assert.match(en,/Scan to open your letter/);
+  assert.match(en,/Snowletter\.html/);
+  assert.ok(gzipSync(en).length<147000);
+  const paths=[];
+  const api=vm.runInNewContext(media+'\nSLMedia',{...context,FileReader:class{
+    readAsDataURL(){this.result='data:mock';this.onload();}
+  },fetch:async name=>{
+    paths.push(new URL(name,folder).href);
+    return new Response(readFileSync(new URL(name,folder)));
+  }});
+  const portable=await api.embed(en.split('<script id="app-code">')[0]);
+  assert.deepEqual(paths.sort(),urls.map(path=>new URL(path,pageDir).href).sort());
+  assert.doesNotMatch(portable,/\.\/assets\/|\.data:mock/);
+});

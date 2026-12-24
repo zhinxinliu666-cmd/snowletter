@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {english} from '../scripts/english.mjs';
 
 const code=['delivery','portable','app'].map(name=>
   readFileSync(new URL('../web/'+name+'.js',import.meta.url),'utf8')).join('\n;\n');
 const home='https://example.org/snowletter/';
+const enHome=home+'en/',englishCode=english(code);
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
 // Run the actual app and portable URL codec. Stub the scene, OS capabilities and DOM.
@@ -26,7 +28,9 @@ async function visit(url,{storage=new Map(),state=null,native=false,loading=fals
   const history={state,replaceState(s){this.state=s;}};
   const compose=['make-own','new-outside','new-inside'].map(el);
   const edit=['edit-outside','edit-inside'].map(el);
+  const en=url.startsWith(enHome);
   const document={
+    documentElement:{lang:en?'en':'zh-CN'},
     getElementById:el,head:{querySelectorAll:()=>[]},querySelector:()=>true,
     querySelectorAll:q=>({'[data-compose]':compose,'[data-edit]':edit}[q]||[])
   };
@@ -38,7 +42,7 @@ async function visit(url,{storage=new Map(),state=null,native=false,loading=fals
   const hang=()=>new Promise(()=>{});
   if(stalled)document.fonts={ready:hang()};
   const scene={setPhoto(){},setName(){},assets:{},still(){}};
-  await vm.runInNewContext(code,{
+  await vm.runInNewContext(en?englishCode:code,{
     document,history,location:new URL(url),URL,URLSearchParams,TextEncoder,TextDecoder,atob,btoa,File,Blob,fetch,AbortController,crypto,
     sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
     window:{scrollTo(){},addEventListener(){}},navigator:{onLine:!offline,...native&&{canShare:()=>true,share(data){files.push(...data.files);}}},
@@ -49,6 +53,7 @@ async function visit(url,{storage=new Map(),state=null,native=false,loading=fals
     SnowExperience:{start:()=>loading?hang():Promise.resolve(scene),prototype:{still(){}}}
   });
   await flush();
+  await scene.incoming;
   return {el,compose,edit,history,artwork,files};
 }
 
@@ -251,4 +256,59 @@ test('closing the share sheet cancels an upcoming upload retry',async()=>{
   }});
   await send(el);
   assert.equal(count,1);
+});
+
+test('English example, blank editor, validation and QR stay in English',async()=>{
+  const example=await visit(enHome+'#example');
+  example.el('envelope').click();
+  assert.match(example.el('letter-body').textContent,/Merry Christmas!/);
+  assert.ok(example.compose.every(a=>a.href===enHome+'?write=1'));
+  const {el,artwork}=await visit(example.compose[0].href);
+  el('preview').click();
+  assert.match(el('form-status').textContent,/Choose a photo/);
+  el('use-sample').click();
+  el('message').value='Wishing you snow!';
+  await send(el);
+  const link=el('open-result').href;
+  assert.ok(link.startsWith(enHome+'#s.'));
+  assert.equal(artwork[0].link,link);
+  assert.equal(el('save-invitation').download,'Snowletter-QR.jpg');
+  const reader=await visit(link);
+  reader.el('envelope').click();
+  assert.equal(reader.el('letter-body').textContent,'Wishing you snow!');
+  assert.ok(reader.compose.every(a=>a.href===enHome+'?write=1'));
+  const broken=await visit(enHome+'#g.incomplete');
+  assert.equal(broken.el('notice-title').textContent,'Incomplete link');
+});
+
+test('English photo cards preserve user content, drafts and the return path',async()=>{
+  let packet;
+  const gift={...uploaded,letter:'Merry Christmas, Zoë! 🎄\n圣诞快乐',to:'Zoë',from:'Alex'};
+  const storage=new Map([['snowletter-pages-v1:'+enHome,JSON.stringify(gift)]]);
+  const fetch=async(url,options)=>{
+    if(options.method!=='POST')return new Response(packet);
+    packet=options.body;
+    const hash=await crypto.subtle.digest('SHA-256',packet);
+    return Response.json({id:Buffer.from(hash).subarray(0,24).toString('base64url')});
+  };
+  const {el,artwork}=await visit(enHome,{storage,fetch});
+  await send(el);
+  const link=el('open-result').href;
+  assert.ok(link.startsWith(enHome+'#g.'));
+  assert.equal(artwork[0].link,link);
+  const reader=await visit(link,{storage,fetch});
+  reader.el('envelope').click();
+  assert.equal(reader.el('letter-title').textContent,gift.to);
+  assert.equal(reader.el('mail-from').textContent,'From Alex');
+  assert.equal(reader.el('letter-body').textContent,gift.letter);
+  reader.el('letter-poster').click();
+  await flush();
+  assert.equal(reader.artwork[0].gift.photo,gift.photo);
+  assert.ok(reader.compose.every(a=>a.href===enHome+'?write=1'));
+  assert.equal((await visit(reader.compose[0].href,{storage})).el('message').value,'');
+  assert.equal((await visit(home,{storage})).el('message').value,'');
+  const off=await visit(enHome,{storage:new Map([['snowletter-pages-v1:'+enHome,JSON.stringify(gift)]]),offline:true});
+  await send(off.el);
+  assert.equal(off.el('handoff').hidden,true);
+  assert.match(off.el('card-guide').textContent,/QR unavailable/);
 });

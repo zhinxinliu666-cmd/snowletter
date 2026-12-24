@@ -2,6 +2,8 @@
 
 [制作一个水晶球](https://zhinxinliu666-cmd.github.io/snowletter/) · [拆开一封示例](https://zhinxinliu666-cmd.github.io/snowletter/#example)
 
+[Make a card in English](https://zhinxinliu666-cmd.github.io/snowletter/en/?write=1) · [Open an English example](https://zhinxinliu666-cmd.github.io/snowletter/en/#example)
+
 上传照片，写下祝福，生成可以发给朋友的二维码贺卡。拖动水晶球可以旋转视角，按住再松手可以扬雪，还可以依次点亮照片、小屋和火车。支持触屏、鼠标和键盘。
 
 © 2026 刘芷欣 · Zhixin (Jasmine) Liu · [版权与署名 / Copyright & Attribution](#credits)

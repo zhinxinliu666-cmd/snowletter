@@ -21,7 +21,19 @@ function SLPostcards(gift,url,scene,scale=1.5){
   const lines=[];const segments=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
   for(const part of gift.letter.replace(/\r\n?/g,'\n').replace(/\n{4,}/g,'\n\n\n').split('\n')){
     let line='',width=0;const characters=segments?Array.from(segments.segment(part),s=>s.segment):Array.from(part);
-    for(const ch of characters){const cw=probe.measureText(ch).width;if(line && width+cw>908){lines.push(line);line='';width=0;}line+=ch;width+=cw;}lines.push(line);
+    for(const ch of characters){
+      const cw=probe.measureText(ch).width;
+      if(line && width+cw>908){
+        // Prefer a space between words. Long tokens still break at graphemes.
+        const split=ch===' '?0:line.lastIndexOf(' ')+1;
+        lines.push(split?line.slice(0,split):line);
+        line=split?line.slice(split):'';
+        width=line?probe.measureText(line).width:0;
+        if(width+cw>908){lines.push(line);line='';width=0;}
+      }
+      line+=ch;width+=cw;
+    }
+    lines.push(line);
   }
   const pages=[lines.splice(0,6)];while(lines.length)pages.push(lines.splice(0,18));
   probe.canvas.width=probe.canvas.height=0;

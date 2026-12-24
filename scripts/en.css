@@ -1,0 +1,28 @@
+h1,#editor-title{font:400 clamp(2.4rem,4.2vw,3.65rem)/1.15 Georgia,serif;letter-spacing:-.045em}
+h1 span{font-family:var(--ital);font-style:italic}
+.compose-guide,.wish-guide,.primary,.open-label{letter-spacing:normal}
+.wish-guide{text-align:center}
+.intro,.sender-line,.letter h2,.letter-sign{overflow-wrap:anywhere}
+.editor-tools,.link-tools{flex-wrap:wrap}
+.letter-body{word-break:normal;overflow-wrap:anywhere}
+.credits-note section{border:0;margin:0;padding:0}
+@media(max-width:760px){
+  .brand-cn{display:none}
+  .mast-actions{gap:.3rem}
+  .top-link{padding-inline:.55rem}
+  .compose-guide{font-size:.85rem;gap:.45em}
+  .paper-editor{padding-inline:.7rem}
+  .editor-tools{gap:.4rem}
+  .editor-tools button{font-size:.8rem}
+  .wishes button,.zoom,.shake{padding-inline:.35rem;gap:.15rem}
+  #recv-title{font-size:2.15rem}
+}
+@media(max-width:380px){
+  .brand-mark,#show-example svg,.zoom svg,.shake svg{display:none}
+  .wishes button,.zoom,.shake{padding-inline:.23rem;font-size:.76rem}
+  .editor-tools{gap:.26rem}
+  .editor-tools button{font-size:.76rem}
+  .photo-pick strong{font-size:.88rem}
+  .compose-guide{font-size:.8rem}
+  .send-own,.keep-letter{padding-inline:.42rem}
+}

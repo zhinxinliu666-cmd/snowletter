@@ -8,7 +8,8 @@
   const home=pages?new URL('./',location.href).href:origin+'/';
   // A recipient gets a blank composition with its own reload-safe draft.
   // The new URL has neither the incoming fragment nor a previous sender's draft.
-  const composeURL=home+'?write=1';
+  const english=document.documentElement?.lang==='en';
+  const composeURL=(local&&english?'https://zhinxinliu666-cmd.github.io/snowletter/en/':home)+'?write=1';
   const writing=!local&&!location.hash&&new URLSearchParams(location.search).get('write')==='1';
   let draftKey=pages?'snowletter-pages-v1:'+home:'snowletter-draft-v2';
   if(writing){
@@ -168,7 +169,7 @@
       state.choice='upload';state.photo=photo;state.image=img;showThumb(photo,'照片已放好','点击更换照片');get('use-sample').hidden=true;
       get('stage-label').textContent='你的照片';feedback();remember();
       baseRenderer.then(r=>{if(r && job===state.photoJob && state.mode==='editor')r.setPhoto(img);});
-    }catch(e){if(job===state.photoJob)feedback(/解码|timeout|encode|read/.test(e.message)?'没有读出这张照片，请试 JPG、PNG 或 WebP。':e.message);}
+    }catch(e){if(job===state.photoJob)feedback(/decode|timeout|encode|read/i.test(e.message)?'没有读出这张照片，请试 JPG、PNG 或 WebP。':e.message);}
     finally{if(job===state.photoJob)state.photoBusy=false;get('photo-file').value='';}
   }
   get('choose-photo').addEventListener('click',()=>get('photo-file').click());
@@ -371,7 +372,7 @@
     get('open-result').href=linked?card.url:'';
     get('gift-url').hidden=true;get('gift-url').value=linked?card.url:'';
     get('make-light').hidden=card.noteOnly||!pages||card.pending||!(card.failed||card.url.startsWith(home+'#g.'));
-    get('handoff').hidden=!card.failed;
+    get('handoff').hidden=english||!card.failed;
     if(!card.blob)return;
     const tip=card.file?'点「分享给朋友」，或保存后发原图。':mobile?'长按上图保存，再用微信发原图。':canCopyImage()?'复制图片后粘贴到聊天框。':'下载图片后发给朋友。';
     const preview=card.url.startsWith(home+'#p.')&&card.gift.photo!==example.photo;
